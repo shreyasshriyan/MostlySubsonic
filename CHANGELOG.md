@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.2.0 (December 2026)
+
+- Exports in millimetres, centimetres, metres, inches or feet.
+- Five shapes to export: the inlet, the air inside, both together, the air inside and around, and a filled block. One body or separate bodies, whole or half, with extra pipe at the outlet if you need it.
+- Every face is named, in STEP and in a new STL with named patches.
+- The duct curve: centreline and walls as XYZ, a CSV table of stations, and STEP curves with the round sections.
+- The CAD surface now follows the exact duct to within 0.01 mm. A long lip no longer leaves a step in the cowl.
+- The model opens whole, in white lit by the sky around it, with the air in blue.
+- Above Mach 1 the tool refuses a lip that is smaller than the air stream it needs. No air can be drawn in from the sides at that speed.
+- One new requirement, 19 in total.
+
 ## 1.1.0 (December 2026)
 
 - A new look. The sky behind the inlet follows your altitude and Mach number.

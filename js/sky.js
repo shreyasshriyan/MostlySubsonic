@@ -10,7 +10,7 @@ function Sky(el) {
   const clouds = document.createElement('div'); clouds.className = 'clouds'; clouds.append(far, near); el.append(stars, clouds);
   const move = [[far, 150], [near, 80]].map(([d, s]) => { const a = d.animate([{ transform: 'translateX(-50%)' }, { transform: 'none' }], { duration: s * 1000, iterations: Infinity }); if (matchMedia('(prefers-reduced-motion:reduce)').matches) a.pause(); return a; });
   return (h, M) => {
-    const i = Math.max(1, STOPS.findIndex(s => s[0] >= h)), [a, b] = [STOPS[i - 1], STOPS[i]], u = (h - a[0]) / (b[0] - a[0]), mix = k => `rgb(${a[k].map((v, j) => Math.round(v + (b[k][j] - v) * u))})`;
-    el.style.background = `linear-gradient(${mix(1)},${mix(2)})`; clouds.style.opacity = Math.max(0, Math.min(1, (14 - h) / 6)); stars.style.opacity = Math.max(0, Math.min(.9, (h - 18) / 14)); move.forEach(m => { m.playbackRate = .25 + M * 1.6; });
+    const i = Math.max(1, STOPS.findIndex(s => s[0] >= h)), [a, b] = [STOPS[i - 1], STOPS[i]], u = (h - a[0]) / (b[0] - a[0]), mix = k => a[k].map((v, j) => Math.round(v + (b[k][j] - v) * u)), css = c => `rgb(${c})`, two = [mix(1), mix(2)];
+    el.style.background = `linear-gradient(${two.map(css)})`; clouds.style.opacity = Math.max(0, Math.min(1, (14 - h) / 6)); stars.style.opacity = Math.max(0, Math.min(.9, (h - 18) / 14)); move.forEach(m => { m.playbackRate = .25 + M * 1.6; }); return two;
   };
 }

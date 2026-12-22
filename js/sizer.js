@@ -9,7 +9,10 @@ const Sizing = (() => {
     if (q.L < D * .8) throw new Error(`That is less a duct than a ring. It is shorter than its throat is wide (${mm(D)} mm). Make it longer`);
     if (off > q.L * .6) throw new Error('The offset is more than 60% of the length. Make the duct longer or the offset smaller');
     const d = D_.analyse({ throatMach: q.Mth, D: D / 1000, length: q.L / D, offset: off / D, ar, pt, Tt: a.Tt, kind: q.kind, rough: q.rough * 1e-6, n });
-    return { a, ns, D, ar, off, d, recovery: d.recovery * ns, best: d.best * ns, lip: D * Math.sqrt(q.cr), M2: d.M2, stream: q.M > .01 ? q.mdot / (a.rho * a.V * Math.PI * (D / 2000) ** 2 * q.cr) : Infinity };
+    const stream = q.M > .01 ? q.mdot / (a.rho * a.V * Math.PI * (D / 2000) ** 2 * q.cr) : Infinity;
+    // Faster than sound, no air can be drawn in from around the lip, so the lip has to be at least as big as the stream
+    if (q.M > 1 && stream > 1) throw new Error(`At Mach ${q.M.toFixed(2)} this lip catches ${+(q.mdot / stream).toPrecision(3)} kg/s at most, because air can't be drawn in from the sides above Mach 1. Raise the lip area or lower the throat Mach number`);
+    return { a, ns, D, ar, off, d, recovery: d.recovery * ns, best: d.best * ns, lip: D * Math.sqrt(q.cr), M2: d.M2, stream };
   }
   function ramps(M, n, mode) {
     if (mode === 'ramjet') return P.optimumRamps(M, n);

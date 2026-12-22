@@ -272,7 +272,7 @@ def test_spike_entry_conserves_mass(evidence):
 
 
 @pytest.mark.req("IN-14")
-def test_impossible_ducts_are_refused(evidence):
+def test_impossible_ducts_are_refused(evidence, tmp_path):
     D, pt, Tt = .2, 1e5, 290
     most = duct.flow_function(1) * math.pi * D * D / 4 * pt / math.sqrt(duct.R * Tt)
     assert duct.mach_for(most * .999, D, pt, Tt) < 1
@@ -282,7 +282,16 @@ def test_impossible_ducts_are_refused(evidence):
         duct.analyse(.85, .05, 60, 0, 1.0, pt, Tt)
     with pytest.raises(gas.Detached, match="blunt"):
         cone.shock_angle(1.5, 40)
-    evidence("Too much air, a duct that chokes from friction and a cone too blunt are all refused with a reason")
+    # Above Mach 1 the stream ahead has to fit the lip: compare with the freestream through the lip area
+    asks = [dict(M=M, h=5, mdot=10, Mth=t, cr=c) for M in (.9, 1.05, 1.3, 1.5) for t in (.6, .85) for c in (1.02, 1.3)]
+    caught = 0
+    for q, said in zip(asks, run_js(tmp_path, refused=asks)["refused"]):
+        M, behind = q["M"], gas.normal_shock(q["M"])[3] if q["M"] > 1 else 1
+        too_big = M > 1 and duct.flow_function(q["Mth"]) * behind > duct.flow_function(M) * q["cr"]
+        assert ("drawn in from the sides" in said) == too_big, q
+        caught += too_big
+    assert 0 < caught < len(asks)
+    evidence("Too much air, a duct that chokes from friction, a cone too blunt and a lip smaller than a supersonic stream are all refused with a reason")
 
 
 @pytest.mark.req("IN-15")
@@ -320,25 +329,39 @@ def test_web_ducts_and_spikes_match(evidence, tmp_path):
     evidence(f"40 S-ducts and 4 spikes: largest difference {worst:.0e}")
 
 
+MM = dict(mm=1, cm=10, m=1000, **{"in": 25.4}, ft=304.8)       # each unit in millimetres
+
+
+def read_step(path):
+    from OCP.STEPControl import STEPControl_Reader
+    reader = STEPControl_Reader()                               # converts every file to millimetres
+    reader.ReadFile(str(path))
+    reader.TransferRoots()
+    return reader.OneShape()
+
+
 @pytest.mark.req("IN-16")
 def test_cad_files_are_valid_solids(evidence, tmp_path):
     pytest.importorskip("OCP", reason="needs cadquery-ocp")
     from OCP.BRepCheck import BRepCheck_Analyzer
     from OCP.BRepGProp import BRepGProp
     from OCP.GProp import GProp_GProps
-    from OCP.STEPControl import STEPControl_Reader
     from OCP.TopAbs import TopAbs_SOLID
     from OCP.TopExp import TopExp_Explorer
     out = run_js(tmp_path, solids=str(tmp_path))["solids"]
-    worst = 0
-    for name, volume in out.items():
-        reader = STEPControl_Reader()
-        reader.ReadFile(str(tmp_path / f"{name}.step"))
-        reader.TransferRoots()
-        shape, props = reader.OneShape(), GProp_GProps()
-        assert BRepCheck_Analyzer(shape).IsValid() and TopExp_Explorer(shape, TopAbs_SOLID).More(), name
-        BRepGProp.VolumeProperties_s(shape, props)
-        worst = max(worst, abs(props.Mass() / volume - 1))
+    worst, bodies, total = 0, 0, {}
+    for name, want in out.items():
+        shape, found = read_step(tmp_path / f"{name}.step"), []
+        assert BRepCheck_Analyzer(shape).IsValid(), name
+        solids = TopExp_Explorer(shape, TopAbs_SOLID)
+        while solids.More():
+            props = GProp_GProps()
+            BRepGProp.VolumeProperties_s(solids.Current(), props, 1e-6)
+            found.append(props.Mass())
+            solids.Next()
+        assert len(found) == len(want["volumes"]), name
+        worst = max(worst, *(abs(a / b - 1) for a, b in zip(found, want["volumes"])))
+        bodies, total[name] = bodies + len(found), sum(found)
         # Every edge of the STL must be shared by exactly two triangles, in opposite directions
         raw = (tmp_path / f"{name}.stl").read_bytes()
         n, edges = struct.unpack_from("<I", raw, 80)[0], {}
@@ -347,9 +370,71 @@ def test_cad_files_are_valid_solids(evidence, tmp_path):
             for a, b in ((0, 1), (1, 2), (2, 0)):
                 edges[v[a], v[b]] = edges.get((v[a], v[b]), 0) + 1
         assert all(edges.get((b, a)) == c for (a, b), c in edges.items()), name
+        named = (tmp_path / f"{name}_named.stl").read_text()
+        assert named.count("facet normal") == n and all(face in named for face in want["faces"]), name
     assert worst < 5e-3
-    evidence(f"{len(out)} STEP files opened in OpenCASCADE: all valid, volumes within {worst:.2%}")
-    evidence(f"{len(out)} STL files: all closed")
+    for name, volume in total.items():                          # two halves make a whole, and wall + air + outside add up
+        if name.endswith("_whole"):
+            assert abs(2 * total[name[:-5] + "half"] / volume - 1) < 1e-3, name
+        if "_both_" in name:
+            assert abs((total[name.replace("both", "inlet")] + total[name.split("_")[0] + "_air_one_" + name.split("_")[-1]]) / volume - 1) < 1e-6
+    evidence(f"{len(out)} STEP files ({bodies} bodies, five units) opened in OpenCASCADE: all valid, volumes within {worst:.2%}")
+    evidence(f"{len(out)} STL files: all closed, with every face named")
+
+
+@pytest.mark.req("IN-19")
+def test_duct_curve_matches_published_equations(evidence, tmp_path):
+    pytest.importorskip("OCP", reason="needs cadquery-ocp")
+    from OCP.BRepBuilderAPI import BRepBuilderAPI_MakeVertex
+    from OCP.BRepExtrema import BRepExtrema_DistShapeShape
+    from OCP.gp import gp_Pnt
+    from OCP.TopAbs import TopAbs_EDGE, TopAbs_SHELL
+    from OCP.TopExp import TopExp_Explorer
+    bend, r1, r2 = 1021, 102.1, 125.7                           # NASA TM 105809: two 30 degree arcs
+
+    def nasa(u):
+        t, end = math.radians(60) * u, math.radians(60)
+        x, y = (bend * math.sin(t), bend * (1 - math.cos(t))) if u <= .5 else (2 * bend * math.sin(end / 2) - bend * math.sin(end - t), 2 * bend * (1 - math.cos(end / 2)) - bend * (1 - math.cos(end - t)))
+        return x, y, min(t, end - t), r1 * (1 + 3 * (r2 / r1 - 1) * u ** 2 - 2 * (r2 / r1 - 1) * u ** 3)
+
+    def rae(u):                                                 # RAE M2129, from the same paper as its test data
+        L, off, a, b = 457.2, 137.16, 64.4, 76.2
+        return L * u, off / 2 * (1 - math.cos(math.pi * u)), math.atan(math.pi * off / (2 * L) * math.sin(math.pi * u)), a + (b - a) * (3 * (1 - u) ** 4 - 4 * (1 - u) ** 3 + 1)
+
+    d, high = 2 * r1, 2 * bend * (1 - math.cos(math.radians(30)))
+    cases = [dict(L=bend / d, off=high / d, ar=(r2 / r1) ** 2, kind="arcs", D=d), dict(L=457.2 / 128.8, off=137.16 / 128.8, ar=(76.2 / 64.4) ** 2, kind="cosine", D=128.8)]
+    out, worst = run_js(tmp_path, curves=dict(folder=str(tmp_path), cases=cases))["curves"], 0
+    for files, exact in zip(out, (nasa, rae)):
+        for unit, text in files.items():
+            rows, points = [r.split(",") for r in text["csv"].split()], [list(map(float, p.split("\t"))) for p in text["centre"].strip().splitlines()]
+            assert rows[0][2] == f"x_{unit}" and len(rows) == 102
+            for i, (row, point) in enumerate(zip(rows[1:], points)):
+                x, y, angle, r = exact(i / 100)
+                got = [float(v) for v in row]
+                top, low = (x - r * math.sin(angle), y + r * math.cos(angle)), (x + r * math.sin(angle), y - r * math.cos(angle))
+                worst = max(worst, *(abs(a * MM[unit] - b) for a, b in zip(got[2:4] + [got[5]] + got[7:] + point, (x, y, r, *top, *low, x, y, 0))))
+                assert abs(got[4] - math.degrees(angle)) < 1e-5 and abs(got[6] * MM[unit] ** 2 / (math.pi * r * r) - 1) < 1e-8
+    assert worst < 1e-3
+    evidence(f"NASA and RAE ducts, 101 points in five units: largest difference {worst:.5f} mm")
+
+    def gap(shape, point):
+        return BRepExtrema_DistShapeShape(BRepBuilderAPI_MakeVertex(gp_Pnt(*point)).Vertex(), shape).Value()
+
+    surface = curve = 0
+    for i, exact in enumerate((nasa, rae)):
+        shell = TopExp_Explorer(read_step(tmp_path / f"duct{i}.step"), TopAbs_SHELL).Current()
+        lines = {u: read_step(tmp_path / f"curve{i}_{u}.step") for u in MM}
+        for shape in lines.values():
+            edges = TopExp_Explorer(shape, TopAbs_EDGE)
+            assert sum(1 for _ in iter(lambda: edges.More() and (edges.Next() or True), False)) == 14   # 3 curves, 11 circles
+        for k in list(range(3, 100, 8)) + [49.7, 50.3]:
+            x, y, a, r = exact(k / 100)
+            for t in (0, 1.1, 2.2, 3.1):
+                c = r * math.cos(t)
+                surface = max(surface, gap(shell, (x - c * math.sin(a), y + c * math.cos(a), r * math.sin(t))))
+            curve = max(curve, *(gap(shape, (x, y, 0)) for shape in lines.values()))
+    assert surface < 1e-2 and curve < 1e-2
+    evidence(f"Largest gap to the exact duct: {surface:.4f} mm for the CAD surface, {curve:.4f} mm for the STEP curves")
 
 
 @pytest.mark.req("IN-17")
@@ -383,6 +468,7 @@ def solid_of(points, width=None):
 def test_coordinates_match_the_solid(evidence, tmp_path):
     ezdxf = pytest.importorskip("ezdxf", reason="needs ezdxf")
     out = run_js(tmp_path, coords=str(tmp_path))["coords"]
+    units = out.pop("units")
     side = {t: {o[0]: o[1] for o in r["side"]} for t, r in out.items()}
     spike = [p for p in side["cone"]["Spike"] if p[1] >= 0]
     spike += [[spike[-1][0], 0], [spike[0][0], 0]]           # close the half outline along the axis
@@ -411,4 +497,10 @@ def test_coordinates_match_the_solid(evidence, tmp_path):
                 got = [v.dxf.location for v in line.vertices]
                 assert len(got) == len(pts) and all(math.dist((g.x, g.y), p) < 1e-3 for g, p in zip(got, pts))
                 count += len(got)
+    numbers = {u: [[float(v) for v in row.replace("\t", ",").split(",") if v.lstrip("-").replace(".", "").isdigit() and "." in v] for f in files.values() for row in f.splitlines()] for u, files in units.items()}
+    for u, rows in numbers.items():
+        assert all(abs(a * MM[u] - b) < 2e-4 for x, y in zip(rows, numbers["mm"], strict=True) for a, b in zip(x, y, strict=True)), u
+        doc = ezdxf.readfile(tmp_path / f"unit_{u}.dxf")
+        assert doc.header["$INSUNITS"] == dict(mm=4, cm=5, m=6, ft=2, **{"in": 1})[u]
+    evidence("Lip and side-view files agree in millimetres, centimetres, metres, inches and feet")
     evidence(f"{count} DXF points read back with ezdxf: all match the CSV and XYZ files")

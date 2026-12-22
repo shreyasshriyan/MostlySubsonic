@@ -6,7 +6,7 @@ However fast an aircraft flies, its engine wants its air mostly subsonic. Gettin
 
 **[Open the tool](https://shreyasshriyan.github.io/MostlySubsonic/)**. Nothing to install.
 
-[![An S-duct inlet cut open and turning, coloured by Mach number, with dots showing the air moving through it](docs/images/turning.gif)](https://shreyasshriyan.github.io/MostlySubsonic/)
+[![A white S-duct inlet turning against a blue sky, with dots showing the air moving into it](docs/images/turning.gif)](https://shreyasshriyan.github.io/MostlySubsonic/)
 
 ## Four kinds of inlet
 
@@ -15,7 +15,7 @@ However fast an aircraft flies, its engine wants its air mostly subsonic. Gettin
 | ![S-duct cut open](docs/images/s-duct.jpg) **S-duct**, Mach 0 to 1.6. For engines buried in the aircraft. | ![Straight duct cut open](docs/images/straight.jpg) **Straight**, Mach 0 to 1.6. The simplest, with the least loss. |
 | ![Spike inlet cut open](docs/images/spike.jpg) **Spike**, Mach 1.4 to 5. A cone makes the first shock. | ![Ramp inlet cut open](docs/images/ramp.jpg) **Ramp**, Mach 1.5 to 8. One to five ramps, for ramjets or scramjets. |
 
-Orange shows the Mach number, from pale (slow) to dark (fast). The clear sheets on the last two are shock waves.
+Blue shows the Mach number, from pale (slow) to dark (fast). Orange hatching marks a cut face. The clear sheets on the last two are shock waves. 
 
 ## What you can do with it
 
@@ -31,9 +31,21 @@ Orange shows the Mach number, from pale (slow) to dark (fast). The clear sheets 
 
 ![The lip section, with its controls next to a dimensioned drawing of the lip](docs/images/lip.jpg)
 
-**Take it into CAD.** STEP and STL files of the inlet, or of the air inside it for CFD. DXF, CSV and XYZ coordinates of the lip and the side view, to redraw it your own way.
+**Take it into CAD or a mesher.** Pick the unit (mm, cm, m, inches or feet) and what you want:
 
-![The download list: inlet, air volume, side view and lip](docs/images/files.jpg)
+| Choice | What you get |
+|---|---|
+| Inlet | The hollow part, as one body or as separate parts |
+| Air inside | The passage as one solid, for CFD of the flow through it |
+| Inlet and air | Both, with faces that match exactly, so they can share a mesh |
+| Air inside and around | One air body out to a boundary you set, for CFD of the lip and the spilled air |
+| Filled block | The outside shape, to cut a space in an aircraft model |
+
+Each comes whole or cut in half for a symmetry plane, as STEP or STL. You can add straight pipe at the outlet. Every face has a name such as `inlet`, `outlet` or `duct_inside`, and the named STL keeps them as patches.
+
+![The export window, with five shapes to choose from and the coordinate files below](docs/images/files.jpg)
+
+**Or rebuild it from its curves.** The S-duct centreline and walls come as XYZ points, a CSV table with the radius and area at each station, and smooth STEP curves with the round sections to loft. The lip and side view come as DXF, CSV and XYZ.
 
 **Compare the options.** See which inlet type suits your speed, and find the shortest duct or the fewest ramps that meet your target.
 
@@ -45,7 +57,7 @@ Orange shows the Mach number, from pale (slow) to dark (fast). The clear sheets 
 
 ## Can you trust the numbers?
 
-There are 18 requirements. Each has a test, and the test run writes the [verification record](docs/verification.md). The strongest checks compare two independent routes to one number:
+There are 19 requirements. Each has a test, and the test run writes the [verification record](docs/verification.md). The strongest checks compare two independent routes to one number:
 
 | Check | Result |
 |---|---|
@@ -55,7 +67,8 @@ There are 18 requirements. Each has a test, and the test run writes the [verific
 | Cone flow, against NASA's validation case | Within 0.1% |
 | Duct friction, against the exact Fanno flow equation | Within 0.1% |
 | Sharp-lip loss at a standstill, against NACA Report 1193 | 78.9%, report 79% |
-| STEP files, opened in OpenCASCADE | All valid solids |
+| Every export choice, 98 STEP files opened in OpenCASCADE | All valid solids |
+| Exported duct curves, against the published NASA and RAE equations | Within 0.001 mm |
 | Lip and side-view coordinates, against the CAD volume | Within 0.1% |
 
 **It is for early sizing only.** Check a chosen design with CFD.
@@ -106,6 +119,6 @@ pytest && python tools/build_record.py
 
 ## About
 
-By Shreyas Shriyan. Developed with help of LLM. MIT licence.
+By Shreyas Shriyan. Developed with AI assistance. MIT licence.
 
 [ParaInlet](https://github.com/shreyasshriyan/ParaInlet) is a separate group project with Tanvi Terade and Shezan Ghamat. It compares inlet results you already have. Mostly Subsonic designs the inlet.

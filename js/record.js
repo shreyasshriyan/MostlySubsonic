@@ -114,7 +114,7 @@ const RECORD = [
   "text": "The sizing page shall refuse an inlet that would choke or cannot be built, and give the reason.",
   "passed": true,
   "evidence": [
-   "Too much air, a duct that chokes from friction and a cone too blunt are all refused with a reason"
+   "Too much air, a duct that chokes from friction, a cone too blunt and a lip smaller than a supersonic stream are all refused with a reason"
   ]
  },
  {
@@ -127,11 +127,11 @@ const RECORD = [
  },
  {
   "id": "IN-16",
-  "text": "CAD files shall open in an independent CAD kernel as closed, valid solids whose volume matches the model to within 0.5%.",
+  "text": "Every choice of shape, bodies, whole or half and unit shall give CAD files that open in an independent CAD kernel as closed, valid solids of the right size, with volumes that match the model to within 0.5%.",
   "passed": true,
   "evidence": [
-   "33 STEP files opened in OpenCASCADE: all valid, volumes within 0.48%",
-   "33 STL files: all closed"
+   "98 STEP files (174 bodies, five units) opened in OpenCASCADE: all valid, volumes within 0.23%",
+   "98 STL files: all closed, with every face named"
   ]
  },
  {
@@ -145,11 +145,21 @@ const RECORD = [
  },
  {
   "id": "IN-18",
-  "text": "Lip and side-view coordinates shall describe the same shape as the CAD solid to within 0.5% of its volume, and the DXF, CSV and XYZ files shall hold the same points.",
+  "text": "Lip and side-view coordinates shall describe the same shape as the CAD solid to within 0.5% of its volume, and the DXF, CSV and XYZ files shall hold the same points in every unit.",
   "passed": true,
   "evidence": [
    "Solids rebuilt from 5 side views: volumes within 0.07%",
-   "1326 DXF points read back with ezdxf: all match the CSV and XYZ files"
+   "Lip and side-view files agree in millimetres, centimetres, metres, inches and feet",
+   "1484 DXF points read back with ezdxf: all match the CSV and XYZ files"
+  ]
+ },
+ {
+  "id": "IN-19",
+  "text": "The exported duct curve shall match the published equations of the NASA and RAE test ducts to within 0.001 mm in every unit, and the CAD surface shall follow it to within 0.01 mm.",
+  "passed": true,
+  "evidence": [
+   "NASA and RAE ducts, 101 points in five units: largest difference 0.00005 mm",
+   "Largest gap to the exact duct: 0.0002 mm for the CAD surface, 0.0001 mm for the STEP curves"
   ]
  }
 ];

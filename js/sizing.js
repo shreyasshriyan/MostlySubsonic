@@ -19,7 +19,7 @@
     ['Straight, Mach 1.4', { ...base, type: 'straight', M: 1.4, h: 12, mdot: 40, need: 93, face: 850, L: 2000, off: 0 }],
     ['Spike, Mach 2.2', { ...base, type: 'cone', M: 2.2, h: 16, mdot: 30, need: 85 }],
     ['Ramp, Mach 3', { ...base, type: 'ramp', M: 3, h: 20, mdot: 30, need: 81 }]];
-  let S = { ...base }, hist = [], R = null, err = '', view = 'cut';
+  let S = { ...base }, hist = [], R = null, err = '', view = 'whole';
   const okState = o => o && TYPES[o.type] && Object.keys(FIELD).every(k => Number.isFinite(o[k])) && ['arcs', 'cosine'].includes(o.kind) && o.n >= 1 && o.n <= 5 && ['ramjet', 'scramjet'].includes(o.mode) && (o.custom === null || Array.isArray(o.custom) && o.custom.length === o.n && o.custom.every(x => x > 0 && x < 40));
   const read = s => { const o = JSON.parse(s), q = Object.fromEntries(Object.keys(base).map(k => [k, o[k] ?? base[k]])); if (!okState(q)) throw 0; for (const k in FIELD) q[k] = Math.min(FIELD[k][3], Math.max(FIELD[k][2], q[k])); q.M = Math.min(LIMIT[q.type][1], Math.max(LIMIT[q.type][0], q.M)); return q; };
   try { S = read(localStorage[KEY]); } catch { /* first visit */ }
@@ -32,10 +32,10 @@
     if (sub(q.type)) {
       const most = Math.max(r.lip / 2 / q.dh, r.lip / 2 + q.wall, q.face / 2 + q.wall), tight = Duct.bendRadius(q.L / r.D, r.off / r.D, q.kind) * r.D;
       if (tight < most) throw new Error('This duct would pass through itself, which is highly improbable. Its bend is tighter than the duct is wide. Make the duct longer or the offset smaller');
-      const rings = Solid.ductRings(r.d.shape, r.D, q.wall, q); return { rings, solid: [Solid.ductWall(rings)], air: [Solid.ductAir(rings)] };
+      const rings = Solid.ductRings(Duct.shape(q.L / r.D, r.off / r.D, r.ar, q.kind, 1600), r.D, q.wall, q); return { rings, solid: [Solid.ductWall(rings)], air: [Solid.ductAir(rings)] };
     }
     if (q.type === 'cone') { const k = Solid.spikeParts(r.c, r.Rc, q.wall, q); return { k, solid: [k.spike, k.cowl], air: [k.air] }; }
-    const o = Solid.rampOutlines(r.g.geometry, q.mode, r.H, q.wall, q), z = r.W / 2; return { o, solid: [['Ramp', o.ramp, -z, z], ['Cowl', o.cowl, -z, z], ['Side left', o.side, z, z + q.wall], ['Side right', o.side, -z - q.wall, -z]], air: [['Air', o.air, -z, z]] };
+    const o = Solid.rampOutlines(r.g.geometry, q.mode, r.H, q.wall, q), z = r.W / 2; return { o, z, wall: q.wall, solid: [['Ramp', o.ramp, -z, z], ['Cowl', o.cowl, -z, z], ['Side left', o.side, z, z + q.wall], ['Side right', o.side, -z - q.wall, -z]], air: [['Air', o.air, -z, z]] };
   }
   const triangles = list => list.flatMap(p => Array.isArray(p) ? Solid.prism(...p.slice(1)) : Solid.roundTriangles(p));
   const F32 = list => new Float32Array(list.flat()), tri = (t, v, n) => t.flatMap(([a, b, c]) => { const u = b.map((x, i) => x - a[i]), w = c.map((x, i) => x - a[i]), k = n || [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]]; return [a, b, c].map(p => [...p, ...k, v]); });
@@ -141,7 +141,7 @@
     err = ''; let shapeErr = ''; try { R = solve(S); } catch (e) { R = null; err = e instanceof Duct.Choked ? 'Don\'t panic. The duct chokes before the engine gets its air. Lower the throat Mach number or shorten the duct' : e.message; }
     P3 = null; if (R) try { P3 = parts(S, R); R.k = P3.k || P3.o; } catch (e) { shapeErr = e.message; }
     for (const b of $('types').children) b.setAttribute('aria-pressed', b.dataset.t === S.type);
-    sky(S.h, S.M); for (const k in FIELD) { const e = $(k), r = $(k + '-r'); if (document.activeElement !== e) e.value = +S[k].toFixed(4); if (r) { if (k === 'M') [r.min, r.max] = LIMIT[S.type]; r.value = S[k]; r.style.setProperty('--p', (S[k] - r.min) / (r.max - r.min) * 100 + '%'); } const on = $('w-' + k).dataset.on; $('w-' + k).hidden = on && !on.split(' ').includes(S.type); }
+    const light = sky(S.h, S.M); viewer?.sky(light); for (const k in FIELD) { const e = $(k), r = $(k + '-r'); if (document.activeElement !== e) e.value = +S[k].toFixed(4); if (r) { if (k === 'M') [r.min, r.max] = LIMIT[S.type]; r.value = S[k]; r.style.setProperty('--p', (S[k] - r.min) / (r.max - r.min) * 100 + '%'); } const on = $('w-' + k).dataset.on; $('w-' + k).hidden = on && !on.split(' ').includes(S.type); }
     [$('M').min, $('M').max] = LIMIT[S.type]; $('w-M').querySelector('label').textContent = `Flight Mach, ${LIMIT[S.type].join(' to ')}`;
     $('space-h').textContent = sub(S.type) ? 'Space in the aircraft' : 'Shape'; $('space-w').hidden = S.type === 'cone'; $('choices-w').hidden = !sub(S.type); $('kinds').hidden = S.type !== 's'; $('ramp-w').hidden = S.type !== 'ramp';
     for (const b of $('kinds').querySelectorAll('button')) b.setAttribute('aria-pressed', b.dataset.k === S.kind); for (const b of $('modes').children) b.setAttribute('aria-pressed', b.dataset.m === S.mode); $('nr').textContent = S.n + (S.n > 1 ? ' ramps' : ' ramp'); $('less').disabled = S.n < 2; $('more').disabled = S.n > 4; $('own').hidden = !S.custom;
@@ -236,16 +236,44 @@
   $('undo').addEventListener('click', () => { if (hist.length) { saved = hist.pop(); S = JSON.parse(saved); say(''); render(); } });
   $('views').addEventListener('click', e => { const v = e.target.dataset.v; if (!v) return; view = v; viewer?.mode(v); for (const b of $('views').children) b.setAttribute('aria-pressed', b.dataset.v === v); });
   $('zin').addEventListener('click', () => viewer?.zoom(1.25)); $('zout').addEventListener('click', () => viewer?.zoom(.8)); $('home').addEventListener('click', () => viewer?.home());
-  const file = k => `mostlysubsonic_${{ s: 's-duct', straight: 'straight', cone: 'spike', ramp: 'ramp' }[S.type]}_${k}`, step = (n, l) => Array.isArray(l[0]) ? Solid.stepPrisms(n, l) : Solid.stepRound(n, l);
-  for (const k of ['solid', 'air']) { $('st-' + k).addEventListener('click', () => Solid.save(file(k) + '.step', step(file(k), P3[k]))); $('stl-' + k).addEventListener('click', () => Solid.save(file(k) + '.stl', Solid.stl(triangles(P3[k])))); }
-  const lipOut = { csv: () => Solid.save(file('lip') + '.csv', Profile.lipCSV(Profile.lip(S, R, P3), S.type === 'ramp'), 'text/csv'), dxf: () => { const p = Profile.lip(S, R, P3); Solid.save(file('lip') + '.dxf', Profile.dxf([['Inside', p.inside, true], ['Outside', p.outside, true]])); }, xyz: () => Solid.save(file('lip') + '.txt', Profile.xyz(Profile.lipCurve(Profile.lip(S, R, P3))), 'text/plain') };
+  // ---------- files ----------
+  const EXPORT = 'mostlysubsonic-export', file = k => `mostlysubsonic_${{ s: 's-duct', straight: 'straight', cone: 'spike', ramp: 'ramp' }[S.type]}_${k}_${X.unit}`;
+  let X = { unit: 'mm', shape: 'inlet', split: false, half: false, tail: 0, far: 10, pts: 101 };
+  try { const o = JSON.parse(localStorage[EXPORT]); if (Cad.UNITS[o.unit] && ['inlet', 'air', 'both', 'around', 'filled'].includes(o.shape) && o.tail >= 0 && o.far >= 3 && o.far <= 50 && o.pts >= 5 && o.pts <= 1001) X = { ...X, ...o }; } catch { /* first visit */ }
+  const ABOUT = { inlet: 'The hollow part itself, with its real wall thickness.', air: 'The passage as one solid, ready to mesh for flow through the inlet.', both: 'The part and the air inside it as separate bodies. Their faces match exactly, so they can share a mesh.', around: 'One air body from the outer boundary, over the lip and down to the outlet. For CFD of the lip and the spilled air.', filled: 'The outside shape with the opening closed. Use it to cut a space in an aircraft model.' };
+  const unit = () => Cad.UNITS[X.unit], made = () => Cad.bodies(P3, X), scaled = list => list.map(b => Cad.scale(b, unit().k)), count = n => n === 1 ? '1 body' : `${n} bodies`;
+  function choices() {
+    const u = unit(), spike = S.type === 'cone', part = X.shape === 'inlet' || X.shape === 'both', put = (id, v) => { if (document.activeElement !== $(id)) $(id).value = v; }, on = (box, f) => { for (const b of $(box).children) b.setAttribute('aria-pressed', f(b)); };
+    for (const e of document.querySelectorAll('.unit')) e.value = X.unit; on('shapes', b => b.dataset.s === X.shape); on('half', b => !!+b.dataset.h === X.half); on('split', b => !!+b.dataset.b === (X.split || spike));
+    $('split').hidden = !part; $('split').children[0].disabled = spike; $('tail-w').hidden = X.shape === 'inlet' || X.shape === 'filled' || X.shape === 'around' && S.type === 'ramp'; $('far-w').hidden = X.shape !== 'around'; $('duct-row').hidden = !sub(S.type);
+    put('tail', +(X.tail * u.k).toPrecision(6)); $('tail-w').querySelector('i').textContent = X.unit; put('far', X.far); put('pts', X.pts);
+    $('shape-say').textContent = ABOUT[X.shape] + (spike && part ? ' Nothing joins a spike to its cowl until you add struts, so they stay two bodies.' : '') + (X.shape === 'around' && S.type === 'ramp' ? ' The passage opens into the air behind the inlet, so no outlet face is set.' : '') + (X.half ? ' Cut down the middle, for a mesh with a symmetry plane.' : '');
+    $('axes').textContent = `x runs along the flow, y is up and z is sideways. ${sub(S.type) ? 'Zero is the centre of the throat. The duct curve runs from the throat to the engine face.' : 'Zero is the tip.'} STL and XYZ files hold no unit, so choose ${u.name} when you import them.`;
+    try { localStorage[EXPORT] = JSON.stringify(X); } catch { /* storage is optional */ }
+    if (!$('files').open || !P3) return;
+    const list = made(), names = [...new Set(list.flatMap(b => [...Cad.patches(b).keys()]))].map(n => n.replace(/_/g, ' ')), v = list.reduce((t, b) => t + Solid.volume(Cad.triangles(b)), 0), say = (x, n) => `${(+x.toPrecision(4)).toLocaleString('en')} ${n}`;
+    const size = X.unit === 'in' ? say(v / 25.4 ** 3, 'in³') : X.unit === 'ft' ? say(v / 304.8 ** 3, 'ft³') : v >= 1e9 ? say(v / 1e9, 'm³') : say(v / 1e6, 'litres');
+    $('made').textContent = `${count(list.length)}${list.length > 1 ? ` (${list.map(b => b.title.toLowerCase()).join(', ')})` : ''}, ${size}. Faces are named ${names.slice(0, -1).join(', ')} and ${names.at(-1)}.`;
+  }
+  const set = o => { X = { ...X, ...o }; choices(); };
+  for (const e of document.querySelectorAll('.unit')) { e.innerHTML = Object.entries(Cad.UNITS).map(([k, u]) => `<option value="${k}">${u.name}</option>`).join(''); e.addEventListener('change', () => set({ unit: e.value })); }
+  $('shapes').addEventListener('click', e => { const b = e.target.closest('button'); if (b) set({ shape: b.dataset.s }); }); $('split').addEventListener('click', e => { if (e.target.dataset.b) set({ split: !!+e.target.dataset.b }); }); $('half').addEventListener('click', e => { if (e.target.dataset.h) set({ half: !!+e.target.dataset.h }); });
+  for (const [id, lo, hi, f] of [['tail', 0, 1e5, v => v / unit().k], ['far', 3, 50, v => v], ['pts', 5, 1001, Math.round]]) $(id).addEventListener('change', e => { const v = f(parseFloat(e.target.value)); if (Number.isFinite(v)) X[id] = Math.min(hi, Math.max(lo, v)); e.target.blur(); choices(); });
+  const model3 = () => file(X.shape + (X.half ? '-half' : '')), text = (n, t, type = 'text/plain') => Solid.save(n, t, type);
+  $('get-step').addEventListener('click', () => { const n = model3(); text(n + '.step', Cad.step(n, scaled(made()), X.unit)); });
+  $('get-stl').addEventListener('click', () => Solid.save(model3() + '.stl', Cad.stl(scaled(made()), X.unit))); $('get-named').addEventListener('click', () => text(model3() + '_named.stl', Cad.stlNamed(scaled(made()))));
+  const fine = () => { const n = X.pts - 1; return Duct.shape(S.L / R.D, R.off / R.D, R.ar, S.kind, n * Math.ceil(1600 / n)); }, points = () => Cad.stations(fine(), R.D, X.pts);
+  $('duct-csv').addEventListener('click', () => text(file('duct-curve') + '.csv', Cad.stationsCSV(Cad.stations(fine(), R.D, X.pts, unit().k), X.unit), 'text/csv'));
+  for (const k of ['centre', 'top', 'bottom']) $('duct-' + k).addEventListener('click', () => text(file('duct-' + k) + '.txt', Profile.xyz(points().map(Cad.CURVES[k]), unit())));
+  $('duct-step').addEventListener('click', () => { const n = file('duct-curves'), f = Duct.shape(S.L / R.D, R.off / R.D, R.ar, S.kind, 400); text(n + '.step', Cad.stepCurves(n, Cad.stations(f, R.D, 401, unit().k), Cad.stations(fine(), R.D, Math.min(X.pts, 41), unit().k), X.unit)); });
+  const edge = () => Profile.lip(S, R, P3), lipOut = { csv: () => text(file('lip') + '.csv', Profile.lipCSV(edge(), S.type === 'ramp', unit()), 'text/csv'), dxf: () => { const p = edge(); Solid.save(file('lip') + '.dxf', Profile.dxf([['Inside', p.inside, true], ['Outside', p.outside, true]], unit())); }, xyz: () => text(file('lip') + '.txt', Profile.xyz(Profile.lipCurve(edge()), unit())) };
   for (const k in lipOut) for (const n of ['', '2']) $(`lip-${k}${n}`).addEventListener('click', lipOut[k]);
-  $('csv').addEventListener('click', () => Solid.save(file('side-view') + '.csv', Profile.sectionCSV(Profile.section(S, P3)), 'text/csv')); $('dxf').addEventListener('click', () => Solid.save(file('side-view') + '.dxf', Profile.dxf(Profile.section(S, P3))));
-  $('cad').addEventListener('click', () => $('files').showModal()); $('files').addEventListener('click', e => { if (e.target === $('files')) $('files').close(); });
+  $('csv').addEventListener('click', () => text(file('side-view') + '.csv', Profile.sectionCSV(Profile.section(S, P3), unit()), 'text/csv')); $('dxf').addEventListener('click', () => Solid.save(file('side-view') + '.dxf', Profile.dxf(Profile.section(S, P3), unit())));
+  $('cad').addEventListener('click', () => { $('files').showModal(); choices(); }); $('files').addEventListener('click', e => { if (e.target === $('files')) $('files').close(); });
   $('link').addEventListener('click', async () => { const u = location.href.split('#')[0] + '#d=' + encodeURIComponent(JSON.stringify(S)); try { await navigator.clipboard.writeText(u); say('Link copied. It opens this exact design.'); } catch { say('Copying was blocked by the browser.'); } });
   $('deep').addEventListener('click', () => { try { const o = JSON.parse(localStorage['mostlysubsonic-shocks'] || '{}'); localStorage['mostlysubsonic-shocks'] = JSON.stringify({ S: { mode: S.mode, M: S.M, h: S.h, H: Math.min(2, Math.max(.05, +(R.H / 1000).toFixed(2))), f: 1, ramps: R.g.ramps.map(x => +x.toFixed(1)) }, kept: o.kept || [] }); location.href = 'shocks.html'; } catch { say('This browser is blocking storage, so the design could not be opened.'); } });
 
   $('tests').innerHTML = Duct.TESTS.map((t, i) => { const other = Duct.TESTS[1 - i], fit = (() => { let a = 0, b = 3; for (let k = 0; k < 40; k++) { const m = (a + b) / 2; if (Duct.analyse({ ...other.args, bend: m, n: 60 }).recovery > other.recovery) a = m; else b = m; } return a; })(), d = Duct.analyse({ ...t.args, bend: fit }), x = v => (v - .95) / .05 * 100 + '%';
     return `<div><h3>${t.name}</h3><div class="nums"><span><span class="big">${pc(t.recovery)}</span><small>measured</small></span><span><span class="big o">${pc(d.recovery)}</span><small>predicted</small></span></div><div class="gauge"><i class="h" style="left:${x(d.best)}"></i><i style="left:${x(t.recovery)}"></i><i class="o" style="left:${x(d.recovery)}"></i><span style="left:0;translate:0">95%</span><span style="left:${x(d.best)}">Without bend losses</span></div></div>`; }).join('');
-  render(); const ro = new ResizeObserver(() => { clearTimeout(wait); wait = setTimeout(() => { charts(); lip(); }, 60); }); ro.observe($('pt'));
+  choices(); render(); const ro = new ResizeObserver(() => { clearTimeout(wait); wait = setTimeout(() => { charts(); lip(); }, 60); }); ro.observe($('pt'));
 }

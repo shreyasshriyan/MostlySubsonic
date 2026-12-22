@@ -38,7 +38,7 @@
     const ox = (aw - (B.x - x0) * sc) * .55 - x0 * sc, oy = ay + (ah + (y1 + y0) * sc) / 2, X = p => ox + p[0] * sc, Y = p => oy - p[1] * sc;
     const poly = (pts, f) => { ctx.beginPath(); pts.forEach((p, i) => i ? ctx.lineTo(X(p), Y(p)) : ctx.moveTo(X(p), Y(p))); ctx.closePath(); ctx.fillStyle = f; ctx.fill(); };
     const n = S.ramps.length, st = now.stations, path = now.path, C = [...g.corners, g.shoulder];
-    const slow = st.at(-1).M, stop = [[255, 240, 214], [255, 122, 31], [107, 26, 5]];
+    const slow = st.at(-1).M, stop = [[194, 242, 255], [51, 158, 242], [8, 33, 102]];
     const shade = i => { const u = Math.max(0, Math.min(1, (st[i].M - slow) / (now.M - slow))) * 2, a = Math.min(1, Math.floor(u)), c = stop[a].map((v, j) => Math.round(v + (stop[a + 1][j] - v) * (u - a))); return `rgb(${c})`; };
     for (let i = 1; i <= n; i++) poly([C[i - 1], C[i], path[n], ...(i < n ? [path[i]] : []), path[i - 1]], shade(i));
     // duct
@@ -65,16 +65,16 @@
       for (const [w, o, col] of [[7, 0, 'rgba(12,28,51,.22)'], [3, 0, '#fff']]) { ctx.beginPath(); ctx.moveTo(X(a) + nx * o, Y(a) + ny * o); ctx.lineTo(X(e) + nx * o, Y(e) + ny * o); ctx.lineWidth = w; ctx.strokeStyle = col; ctx.stroke(); } };
     for (let i = 1; i <= n; i++) shock(C[i - 1], path[i - 1], path[0][1] < .999);
     shock(foot, g.lip);
-    ctx.fillStyle = '#0c1c33'; ctx.beginPath(); C.forEach((p, i) => i ? ctx.lineTo(X(p), Y(p)) : ctx.moveTo(X(p), Y(p))); bez(B.floor); ctx.lineTo(W, Y(B.floor[3])); ctx.lineTo(W, Hh); ctx.lineTo(X([Math.max(.5, g.lip[0] * .55), 0]), Hh); ctx.closePath(); ctx.fill();
+    const metal = ctx.createLinearGradient(0, Y([0, 1.2]), 0, Hh); metal.addColorStop(0, '#fff'); metal.addColorStop(1, '#c3d5ea'); ctx.fillStyle = metal; ctx.beginPath(); C.forEach((p, i) => i ? ctx.lineTo(X(p), Y(p)) : ctx.moveTo(X(p), Y(p))); bez(B.floor); ctx.lineTo(W, Y(B.floor[3])); ctx.lineTo(W, Hh); ctx.lineTo(X([Math.max(.5, g.lip[0] * .55), 0]), Hh); ctx.closePath(); ctx.fill();
     ctx.beginPath(); ctx.moveTo(X(B.ceil[0]), Y(B.ceil[0])); bez(B.ceil); ctx.lineTo(W, Y(B.ceil[3])); ctx.lineTo(W, Y(B.top[1])); ctx.lineTo(X(B.top[1]), Y(B.top[1])); ctx.quadraticCurveTo(X(B.top[0]), Y(B.top[0]), X(g.lip), Y(g.lip)); ctx.closePath(); ctx.fill();
     // labels
     ctx.font = '600 15px Figtree, Arial, sans-serif'; ctx.textBaseline = 'middle';
     const tag = (t, x, y, al, col = '#fff') => { ctx.textAlign = al; ctx.fillStyle = col; ctx.fillText(t, x, y); };
     tag('Mach ' + now.M.toFixed(2), 24, Y([0, 1]) - 26, 'left');
     const e = st[n + 1], ym = (Y(B.floor[3]) + Y(B.ceil[3])) / 2;
-    if (Y(B.floor[3]) - Y(B.ceil[3]) > 24) wide ? tag('Mach ' + e.M.toFixed(2), aw - 16, ym, 'right', '#0c1c33') : tag('Mach ' + e.M.toFixed(2), aw - 12, Y(B.floor[3]) + 24, 'right');
+    if (Y(B.floor[3]) - Y(B.ceil[3]) > 24) wide ? tag('Mach ' + e.M.toFixed(2), aw - 16, ym, 'right', '#0c1c33') : tag('Mach ' + e.M.toFixed(2), aw - 12, Y(B.floor[3]) + 24, 'right', '#0c1c33');
     let prev = -99;
-    for (let i = 1; i <= n; i++) { const mx = X([(C[i - 1][0] + C[i][0]) / 2, 0]), my = Y([0, (C[i - 1][1] + C[i][1]) / 2]) + 22; const f = st[i].M.toFixed(2); if (mx - prev > 46 && X(C[i]) - X(C[i - 1]) > 40 && mx > X([Math.max(.5, g.lip[0] * .55) * .75, 0])) { tag(f, mx, my, 'center', '#fff'); prev = mx; } }
+    for (let i = 1; i <= n; i++) { const mx = X([(C[i - 1][0] + C[i][0]) / 2, 0]), my = Y([0, (C[i - 1][1] + C[i][1]) / 2]) + 22; const f = st[i].M.toFixed(2); if (mx - prev > 46 && X(C[i]) - X(C[i - 1]) > 40 && mx > X([Math.max(.5, g.lip[0] * .55) * .75, 0])) { tag(f, mx, my, 'center', '#0c1c33'); prev = mx; } }
     box = 1;
   }
 

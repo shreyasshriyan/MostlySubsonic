@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Mostly Subsonic 3D sizing</title>
-<meta name="claude:search" content="Size an aircraft engine inlet from requirements. Enter flight Mach, altitude, engine airflow and the space available, and get a sized S-duct, straight, spike or ramp inlet with pressure recovery, checks, a 3D view you can turn and cut open, and STEP and STL files for CAD, CFD and 3D printing.">
+<meta name="description" content="Size an aircraft engine inlet from requirements. Enter flight Mach, altitude, engine airflow and the space available, and get a sized S-duct, straight, spike or ramp inlet with pressure recovery, checks, a 3D view you can turn and cut open, and STEP and STL files for CAD, CFD and 3D printing.">
 <meta property="og:title" content="Mostly Subsonic">
 <meta property="og:description" content="Size an aircraft engine inlet for any speed from standstill to Mach 8, see it in 3D and take it into CAD.">
 <meta property="og:image" content="https://shreyasshriyan.github.io/MostlySubsonic/docs/images/social.png">
@@ -13,7 +13,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Gabarito:wght@500;600;700;800&display=swap">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231b74be'/%3E%3Cpath d='M5 21c9 0 10-10 22-10' fill='none' stroke='%23ff5a1f' stroke-width='8'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="style.css?v=11">
+<link rel="stylesheet" href="style.css?v=12">
 </head>
 <body>
 <main id="desk">
@@ -24,7 +24,7 @@
   <div id="warn" role="status"></div>
   <p id="no3d" hidden>This browser can't show 3D. Sizes and CAD files still work.</p>
   <div id="base">
-  <div id="tools"><div class="seg" id="views" role="group" aria-label="View"><button data-v="cut" id="v-cut" aria-pressed="true">Cut open</button><button data-v="whole" id="v-whole" aria-pressed="false">Whole</button><button data-v="air" id="v-air" aria-pressed="false">Air only</button></div><div id="lg"><span id="lg0"></span><i></i><span id="lg1"></span></div><div class="seg"><button id="zout" aria-label="Zoom out">−</button><button id="zin" aria-label="Zoom in">+</button><button id="home">Reset</button></div></div>
+  <div id="tools"><div class="seg" id="views" role="group" aria-label="View"><button data-v="whole" id="v-whole" aria-pressed="true">Whole</button><button data-v="cut" id="v-cut" aria-pressed="false">Cut open</button><button data-v="air" id="v-air" aria-pressed="false">Air only</button></div><div id="lg"><span id="lg0"></span><i></i><span id="lg1"></span></div><div class="seg"><button id="zout" aria-label="Zoom out">−</button><button id="zin" aria-label="Zoom in">+</button><button id="home">Reset</button></div></div>
   <dl id="out"></dl>
   </div>
   <form id="ask" onsubmit="return false">
@@ -39,14 +39,23 @@
   </form>
 </main>
 
-<dialog id="files" aria-labelledby="fh"><form method="dialog"><h2 id="fh">Get CAD files</h2><button class="quiet" id="shut" aria-label="Close">Close</button></form>
-  <p>All in millimetres. STEP opens as a smooth solid in SolidWorks, CATIA, Fusion or Onshape. STL is for 3D printing.</p>
+<dialog id="files" aria-labelledby="fh"><form method="dialog"><h2 id="fh">Get CAD files</h2><label class="pick">Unit <select class="unit"></select></label><button class="quiet" id="shut">Close</button></form>
+  <div class="cards" id="shapes" role="group" aria-label="What to export"><button data-s="inlet" id="s-inlet"><svg viewBox="0 0 84 48" aria-hidden="true"><path class="w" d="M12 15q3-4 8-4c20 2 24-4 52-4v3c-28 0-32 6-52 5q-5 0-8 0zM12 33q3 4 8 4c20-2 24 4 52 4v-3c-28 0-32-6-52-5q-5 0-8 0z"/></svg><b>Inlet</b></button><button data-s="air" id="s-air"><svg viewBox="0 0 84 48" aria-hidden="true"><path class="l" d="M12 15q3-4 8-4c20 2 24-4 52-4v3c-28 0-32 6-52 5q-5 0-8 0zM12 33q3 4 8 4c20-2 24 4 52 4v-3c-28 0-32-6-52-5q-5 0-8 0z"/><path class="v" d="M12 15q3 0 8 0c20 1 24-5 52-5v28c-28 0-32-6-52-5q-5 0-8 0z"/></svg><b>Air inside</b></button><button data-s="both" id="s-both"><svg viewBox="0 0 84 48" aria-hidden="true"><path class="v" d="M12 15q3 0 8 0c20 1 24-5 52-5v28c-28 0-32-6-52-5q-5 0-8 0z"/><path class="w" d="M12 15q3-4 8-4c20 2 24-4 52-4v3c-28 0-32 6-52 5q-5 0-8 0zM12 33q3 4 8 4c20-2 24 4 52 4v-3c-28 0-32-6-52-5q-5 0-8 0z"/></svg><b>Inlet and air</b></button><button data-s="around" id="s-around"><svg viewBox="0 0 84 48" aria-hidden="true"><path class="v" fill-rule="evenodd" d="M2 1h70v6c-28 0-32 6-52 4q-5 0-8 4q3 0 8 0c20 1 24-5 52-5v28c-28 0-32-6-52-5q-5 0-8 0q3 4 8 4c20-2 24 4 52 4v6H2z"/></svg><b>Air inside and around</b></button><button data-s="filled" id="s-filled"><svg viewBox="0 0 84 48" aria-hidden="true"><path class="w" d="M12 15q3-4 8-4c20 2 24-4 52-4v34c-28 0-32-6-52-4q-5 0-8-4z"/></svg><b>Filled block</b></button></div>
+  <p id="shape-say"></p>
+  <div class="opts">
+    <div class="seg" id="split" role="group" aria-label="Bodies"><button data-b="0">One body</button><button data-b="1">Separate bodies</button></div>
+    <div class="seg" id="half" role="group" aria-label="Whole or half"><button data-h="0">Whole</button><button data-h="1">Half</button></div>
+    <label id="tail-w">Extra pipe at the outlet <span class="in"><input type="number" id="tail" min="0" step="any"><i></i></span></label>
+    <label id="far-w">Outer boundary, in lip widths <span class="in"><input type="number" id="far" min="3" max="50" step="1"><i></i></span></label>
+  </div>
+  <p id="made" role="status"></p>
+  <div class="row send"><button class="main" id="get-step">STEP</button><button id="get-stl">STL</button><button id="get-named">STL with named faces</button></div>
+  <h3>Coordinates</h3>
   <table class="get"><tbody>
-    <tr><td><b>Inlet</b>The solid part</td><td><button class="main" id="st-solid">STEP</button><button id="stl-solid">STL</button></td></tr>
-    <tr><td><b>Air volume</b>The inside, ready to mesh for CFD</td><td><button class="main" id="st-air">STEP</button><button id="stl-air">STL</button></td></tr>
+    <tr id="duct-row"><td><b>Duct curve</b><label>Points <input type="number" id="pts" min="5" max="1001" step="1"></label></td><td><button id="duct-csv">CSV table</button><button id="duct-centre">Centre XYZ</button><button id="duct-top">Top XYZ</button><button id="duct-bottom">Bottom XYZ</button><button id="duct-step">STEP curves</button></td></tr>
     <tr><td><b>Side view</b>The middle cross-section</td><td><button id="dxf">DXF</button><button id="csv">CSV</button></td></tr>
     <tr><td><b>Lip</b>Inside and outside curves</td><td><button id="lip-dxf">DXF</button><button id="lip-csv">CSV</button><button id="lip-xyz">XYZ</button></td></tr></tbody></table>
-  <p>XYZ is a plain list of points for SolidWorks' <i>Curve Through XYZ Points</i>.</p>
+  <p id="axes"></p>
 </dialog>
 <p id="note" role="status"></p>
 
@@ -56,7 +65,7 @@
 </div></section>
 
 <section class="band blue" id="lipband"><div class="two">
-  <div><h2>The lip</h2><p id="lipsay"></p><div class="grid" id="lipbox"></div><table><tbody id="lipt"></tbody></table><div class="row"><button id="lip-csv2">Lip coordinates, CSV</button><button id="lip-dxf2">DXF</button><button id="lip-xyz2">XYZ</button></div></div>
+  <div><h2>The lip</h2><p id="lipsay"></p><div class="grid" id="lipbox"></div><table><tbody id="lipt"></tbody></table><div class="row"><button id="lip-csv2">Lip coordinates, CSV</button><button id="lip-dxf2">DXF</button><button id="lip-xyz2">XYZ</button><label class="pick">Unit <select class="unit"></select></label></div></div>
   <figure><svg id="lipd" role="img" aria-label="The lip in cross-section, drawn to scale"></svg><figcaption id="lipc"></figcaption></figure>
 </div></section>
 
@@ -92,14 +101,15 @@
     <li>Seddon and Goldsmith, Intake Aerodynamics. General reference.</li></ul></details>
 </div></section>
 <footer class="band"><p>Mostly Subsonic is by Shreyas Shriyan. <a href="https://github.com/shreyasshriyan/MostlySubsonic" target="_blank" rel="noopener">Code and tests on GitHub</a>. To compare CFD or test results, use <a href="https://shreyasshriyan.github.io/ParaInlet/" target="_blank" rel="noopener">ParaInlet</a>, a separate group project.</p></footer>
-<script src="js/physics.js?v=11"></script>
-<script src="js/duct.js?v=11"></script>
-<script src="js/cone.js?v=11"></script>
-<script src="js/sizer.js?v=11"></script>
-<script src="js/solid.js?v=11"></script>
-<script src="js/profile.js?v=11"></script>
-<script src="js/viewer.js?v=11"></script>
-<script src="js/sky.js?v=11"></script>
-<script src="js/sizing.js?v=11"></script>
+<script src="js/physics.js?v=12"></script>
+<script src="js/duct.js?v=12"></script>
+<script src="js/cone.js?v=12"></script>
+<script src="js/sizer.js?v=12"></script>
+<script src="js/solid.js?v=12"></script>
+<script src="js/cad.js?v=12"></script>
+<script src="js/profile.js?v=12"></script>
+<script src="js/viewer.js?v=12"></script>
+<script src="js/sky.js?v=12"></script>
+<script src="js/sizing.js?v=12"></script>
 </body>
 </html>
