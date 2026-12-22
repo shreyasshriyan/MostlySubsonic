@@ -1,0 +1,22 @@
+{
+  "need": "An engineer sizing an aircraft inlet needs a first shape and a first answer in seconds, with enough proof behind them to trust the trend before spending CAD and CFD time.",
+  "stakeholders": ["Inlet or propulsion engineer doing early sizing", "Student learning inlet design", "Reviewer who has to trust the numbers"],
+  "requirements": [
+    {"id": "IN-01", "type": "Functional", "text": "The tool shall compute Mach number, pressure, temperature and total pressure behind every shock for freestream Mach 1.5 to 8.", "why": "Covers ramjet and scramjet flight.", "method": "Test"},
+    {"id": "IN-02", "type": "Performance", "text": "Shock properties shall agree with NACA Report 1135 to within 0.1%.", "why": "The report is the accepted reference for perfect-gas shocks.", "method": "Test"},
+    {"id": "IN-03", "type": "Performance", "text": "Ambient conditions shall agree with the US Standard Atmosphere 1976 to within 0.1% from 0 to 47 km.", "why": "Mass flow scales directly with ambient density.", "method": "Test"},
+    {"id": "IN-04", "type": "Functional", "text": "The tool shall place the ramp corners so that every ramp shock meets the cowl lip at the design Mach number.", "why": "Shock-on-lip gives full capture with no spillage drag.", "method": "Analysis"},
+    {"id": "IN-05", "type": "Performance", "text": "The drawn throat area shall satisfy mass conservation to within 0.01%.", "why": "Geometry and gas dynamics are computed separately, so this catches errors in either.", "method": "Analysis"},
+    {"id": "IN-06", "type": "Functional", "text": "The tool shall find ramp angles whose recovery is within 0.01% of a direct numerical optimum.", "why": "The built-in optimiser assumes equal-strength shocks, and that assumption needs checking.", "method": "Analysis"},
+    {"id": "IN-07", "type": "Functional", "text": "Kinetic energy efficiency shall equal the energy left after isentropic expansion back to ambient pressure.", "why": "A common slip uses 1/(g-1) in place of 2/(g-1), which halves the loss.", "method": "Test"},
+    {"id": "IN-08", "type": "Functional", "text": "The tool shall predict recovery and captured air of a fixed inlet below its design Mach number.", "why": "An inlet has to accelerate through the speeds below its design point.", "method": "Analysis"},
+    {"id": "IN-09", "type": "Safety", "text": "The tool shall refuse to give a number when a shock would detach, and say which limit was exceeded.", "why": "A plausible wrong number is worse than none.", "method": "Test"},
+    {"id": "IN-10", "type": "Interface", "text": "The web version shall match the Python version to within one part in a million.", "why": "Two implementations are only useful if they agree.", "method": "Test"},
+    {"id": "IN-11", "type": "Performance", "text": "The S-duct model shall predict the measured recovery of the NASA S-duct and the RAE M2129 to within 0.5 percentage points, each using bend data from the other duct only.", "why": "A model checked only on the data it was fitted to proves nothing.", "method": "Test"},
+    {"id": "IN-12", "type": "Performance", "text": "Friction in a constant-area duct shall match the Fanno flow equation to within 0.1%.", "why": "Fanno flow has an exact answer, so it tests the marching method.", "method": "Analysis"},
+    {"id": "IN-13", "type": "Performance", "text": "The spike solver shall match published Taylor-Maccoll values to within 0.1% and conserve mass at the entry to within 0.1%.", "why": "The cone shock sets the size and recovery of the whole inlet.", "method": "Test"},
+    {"id": "IN-14", "type": "Safety", "text": "The sizing page shall refuse an inlet that would choke or cannot be built, and give the reason.", "why": "A drawing of an inlet that cannot work is worse than no drawing.", "method": "Test"},
+    {"id": "IN-15", "type": "Functional", "text": "A sized inlet shall pass the airflow asked for to within 0.1%, for every inlet type.", "why": "This is the requirement the user came with.", "method": "Analysis"},
+    {"id": "IN-16", "type": "Interface", "text": "CAD files shall open in an independent CAD kernel as closed, valid solids whose volume matches the model to within 0.5%.", "why": "A solid that looks right on screen can still fail in CAD.", "method": "Test"}
+  ]
+}
