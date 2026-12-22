@@ -106,6 +106,6 @@ pytest && python tools/build_record.py
 
 ## About
 
-By Shreyas Shriyan. Developed with AI assistance (Claude). MIT licence.
+By Shreyas Shriyan. Developed with help of LLM. MIT licence.
 
 [ParaInlet](https://github.com/shreyasshriyan/ParaInlet) is a separate group project with Tanvi Terade and Shezan Ghamat. It compares inlet results you already have. Mostly Subsonic designs the inlet.
