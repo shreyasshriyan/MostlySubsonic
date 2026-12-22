@@ -350,3 +350,65 @@ def test_cad_files_are_valid_solids(evidence, tmp_path):
     assert worst < 5e-3
     evidence(f"{len(out)} STEP files opened in OpenCASCADE: all valid, volumes within {worst:.2%}")
     evidence(f"{len(out)} STL files: all closed")
+
+
+@pytest.mark.req("IN-17")
+def test_sharp_lip_against_naca_1193(evidence, tmp_path):
+    assert round(duct.sharp_lip(0, 1), 2) == .79
+    assert duct.sharp_lip(.5, .5) == duct.sharp_lip(.8, .5) == 1
+    evidence(f"Choked and standing still: {duct.sharp_lip(0, 1):.1%}, report 79%")
+    # Momentum balance over the captured stream, written out separately
+    pairs, worst = [(a / 10, b / 10) for a in range(10) for b in range(a + 1, 11)], 0
+    for M0, M1 in pairs:
+        p1 = duct.sharp_lip(M0, M1) * gas.pt_p(M0) / gas.pt_p(M1)
+        speed = math.sqrt(gas.tt_t(M0) / gas.tt_t(M1)) * M1       # V1 over the outside speed of sound
+        flow = 1.4 * p1 * M1 * math.sqrt(gas.tt_t(M1) / gas.tt_t(M0))
+        worst = max(worst, abs(p1 - 1 + flow * (speed - M0)))
+    assert worst < 1e-9
+    evidence(f"Momentum balances at {len(pairs)} speed pairs: largest error {worst:.0e}")
+    out = run_js(tmp_path, sharp=pairs)["sharp"]
+    assert max(abs(a - duct.sharp_lip(*p)) for a, p in zip(out, pairs)) < 1e-12
+
+
+def solid_of(points, width=None):
+    """Volume of an outline pushed out by a width, or spun about y = 0 (Pappus)."""
+    area = moment = 0
+    for (x0, y0), (x1, y1) in zip(points, points[1:] + points[:1]):
+        cross = x0 * y1 - x1 * y0
+        area, moment = area + cross / 2, moment + cross * (y0 + y1) / 6
+    return abs(area) * width if width else 2 * math.pi * abs(moment)
+
+
+@pytest.mark.req("IN-18")
+def test_coordinates_match_the_solid(evidence, tmp_path):
+    ezdxf = pytest.importorskip("ezdxf", reason="needs ezdxf")
+    out = run_js(tmp_path, coords=str(tmp_path))["coords"]
+    side = {t: {o[0]: o[1] for o in r["side"]} for t, r in out.items()}
+    spike = [p for p in side["cone"]["Spike"] if p[1] >= 0]
+    spike += [[spike[-1][0], 0], [spike[0][0], 0]]           # close the half outline along the axis
+    pairs = [(solid_of(side["straight"]["Upper wall"]), out["straight"]["volume"]["wall"]),
+             (solid_of(spike), out["cone"]["volume"]["spike"]),
+             (solid_of(side["cone"]["Cowl upper"]), out["cone"]["volume"]["cowl"]),
+             (solid_of(side["ramp"]["Ramp"], 400), out["ramp"]["volume"]["ramp"]),
+             (solid_of(side["ramp"]["Cowl"], 400), out["ramp"]["volume"]["cowl"])]
+    worst = max(abs(a / b - 1) for a, b in pairs)
+    assert worst < 5e-3
+    evidence(f"Solids rebuilt from {len(pairs)} side views: volumes within {worst:.2%}")
+    # The inside of a duct lip is a quarter ellipse: depth from the lip area ratio, length twice that
+    depth = 200 * (math.sqrt(1.3) - 1)
+    for x, y in out["s"]["inside"]:
+        assert abs((x / (2 * depth)) ** 2 + ((200 + depth - y) / depth) ** 2 - 1) < 1e-9
+    count = 0
+    for t, r in out.items():
+        lip = [tuple(map(float, l.split(",")[1:3])) for l in r["lip"].split()[1:]]
+        assert lip == [tuple(round(v, 4) + 0.0 for v in p) for p in r["inside"] + r["outside"]]
+        xyz = {tuple(map(float, l.split("\t")[:2])) for l in r["xyz"].strip().splitlines()}
+        assert xyz == set(lip)
+        for name, want in (("lip", [r["inside"], r["outside"]]), ("side", [o[1] for o in r["side"]])):
+            doc = ezdxf.readfile(tmp_path / f"{t}_{name}.dxf")
+            assert not doc.audit().errors
+            for line, pts in zip(doc.modelspace(), want, strict=True):
+                got = [v.dxf.location for v in line.vertices]
+                assert len(got) == len(pts) and all(math.dist((g.x, g.y), p) < 1e-3 for g, p in zip(got, pts))
+                count += len(got)
+    evidence(f"{count} DXF points read back with ezdxf: all match the CSV and XYZ files")

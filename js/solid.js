@@ -4,31 +4,39 @@ const Solid = (() => {
   const { sin, cos, sqrt, PI, hypot } = Math, W = Math.SQRT1_2;
 
   // ---------- S-duct ----------
-  /* Rings from the lip to the engine face. The lip is a 2:1 ellipse, a usual choice for subsonic intakes.
-     D throat diameter, shape from Duct.shape, cr lip area over throat area, wall thickness. */
-  function ductRings(shape, D, cr, wall) {
-    const rt = D / 2, rc = rt * sqrt(cr), b = rc - rt, a = 2 * b, e = 2.5 * wall, inner = [], outer = [], n = 14;
+  /* Rings from the lip to the engine face. Both sides of the lip are quarter ellipses that meet at the highlight,
+     the foremost edge. cr is highlight area over throat area, li and lo the length over depth of the inside and
+     outside ellipse, dh the highlight diameter over the cowl's largest diameter. */
+  function lipShape(D, wall, { cr, li, lo, dh }) {
+    const rt = D / 2, rc = rt * sqrt(cr), R = Math.max(rc / dh, rc + wall), b = rc - rt, d = R - rc, a = li * b, e = lo * d;
+    return { rt, rc, R, b, a, d, e, inside: b * b / a, outside: d * d / e }; // inside and outside are nose radii
+  }
+  function ductRings(shape, D, wall, lip) {
+    const { rt, rc, R, b, a, d, e } = lipShape(D, wall, lip), inner = [], outer = [], n = 16, end = -a + e;
     for (let i = 0; i < n; i++) { const f = PI / 2 * i / n; inner.push({ x: -a * cos(f), y: 0, a: 0, r: rt + b * (1 - sin(f)) }); }
-    const step = Math.max(1, Math.round((shape.length - 1) / 40));
+    const step = Math.max(1, Math.round((shape.length - 1) / 80));
     const duct = shape.filter((_, i) => i % step === 0 || i === shape.length - 1).map(p => ({ x: p.x * D, y: p.y * D, a: p.a, r: p.r * D, s: p.s }));
     inner.push(...duct);
-    // Outside: a rounded nose, then the wall follows the duct at constant thickness
-    for (let i = 0; i < n; i++) { const f = PI / 2 * i / n; outer.push({ x: -a + e * (1 - cos(f)), y: 0, a: 0, r: rc + wall * sin(f) }); }
-    const from = -a + e, fade = D, ease = u => u <= 0 ? 1 : u >= 1 ? 0 : 1 - u * u * (3 - 2 * u), extra = q => q.r + wall + (rc - rt) * ease(q.s * D / fade);
-    if (from < -D * .02) for (let i = 0; i < 4; i++) outer.push({ x: from * (1 - i / 4), y: 0, a: 0, r: rc + wall });
-    outer.push(...duct.filter(q => q.x > from + D * .02 || q.x === 0 && from < 0).map(q => ({ ...q, r: extra(q) })));
-    return { inner, outer };
+    // Behind the throat the outside follows the duct, so a long lip bends with it
+    const on = x => { if (x <= 0) return { x, y: 0, a: 0 }; const k = Math.max(1, shape.findIndex(p => p.s * D >= x)), p = shape[k - 1], q = shape[k], u = (x / D - p.s) / (q.s - p.s); return { x: (p.x + (q.x - p.x) * u) * D, y: (p.y + (q.y - p.y) * u) * D, a: p.a + (q.a - p.a) * u }; };
+    for (let i = 0; i <= n; i++) { const f = PI / 2 * i / n; outer.push({ ...on(-a + e * (1 - cos(f))), r: rc + d * sin(f) }); }
+    const more = R - rt - wall, fade = Math.max(D, 3 * more), ease = u => u <= 0 ? 1 : u >= 1 ? 0 : 1 - u * u * (3 - 2 * u), start = Math.max(end, 0);
+    if (end < -D * .02) for (let i = 1; i <= 4; i++) outer.push({ x: end * (1 - i / 4), y: 0, a: 0, r: R });
+    outer.push(...duct.filter(q => q.s * D > start + D * .03).map(q => ({ ...q, r: Math.max(q.r + wall, q.r + wall + more * ease((q.s * D - start) / fade)) })));
+    return { inner, outer, lip: n }; // ring number n ends the lip on both sides
   }
 
   // ---------- flat-sided inlets ----------
   /* Outlines of a ramp inlet, counterclockwise. H is the capture height. */
-  function rampOutlines(geo, mode, H, wall) {
+  function rampOutlines(geo, mode, H, wall, { edge, wedge }) {
     const m = p => [p[0] * H, p[1] * H], up = mode === 'ramjet' ? Math.atan2(geo.shoulder[1] - geo.corners.at(-1)[1], geo.shoulder[0] - geo.corners.at(-1)[0]) : 0;
     const run = 4 * geo.throat * H, go = (p, d, a = up) => [p[0] + d * cos(a), p[1] + d * sin(a)], F = m(geo.shoulder), L = m(geo.lip);
     const floorEnd = go(F, run), roofEnd = mode === 'ramjet' ? go(L, run) : [Math.max(floorEnd[0], L[0] + run), L[1]]; if (mode !== 'ramjet') floorEnd[0] = roofEnd[0];
-    const back = [roofEnd[0] - wall * sin(up), roofEnd[1] + wall * cos(up)], corners = geo.corners.map(m);
-    return { ramp: [[0, 0], [floorEnd[0], 0], floorEnd, F, ...corners.slice(1).reverse()], cowl: [L, roofEnd, back], air: [...corners, F, floorEnd, roofEnd, L],
-      side: [[0, 0], [floorEnd[0], 0], floorEnd, ...(mode === 'ramjet' ? [roofEnd] : []), back, L].filter((p, i, q) => !i || hypot(p[0] - q[i - 1][0], p[1] - q[i - 1][1]) > 1e-9) };
+    // The cowl starts as a blunt edge and thickens at the wedge angle until it reaches the wall thickness
+    const lift = (p, t) => [p[0] - t * sin(up), p[1] + t * cos(up)], t0 = Math.min(edge, wall * .9), len = hypot(roofEnd[0] - L[0], roofEnd[1] - L[1]), full = (wall - t0) / Math.tan(wedge * PI / 180), corners = geo.corners.map(m);
+    const top = [full < len ? lift(roofEnd, wall) : lift(roofEnd, t0 + len * Math.tan(wedge * PI / 180)), ...(full < len ? [lift(go(L, full), wall)] : []), ...(t0 > 0 ? [lift(L, t0)] : [])];
+    return { ramp: [[0, 0], [floorEnd[0], 0], floorEnd, F, ...corners.slice(1).reverse()], cowl: [L, roofEnd, ...top], air: [...corners, F, floorEnd, roofEnd, L],
+      side: [[0, 0], [floorEnd[0], 0], floorEnd, ...(mode === 'ramjet' ? [roofEnd] : []), ...top, L].filter((p, i, q) => !i || hypot(p[0] - q[i - 1][0], p[1] - q[i - 1][1]) > 1e-9) };
   }
 
   // ---------- triangles ----------
@@ -60,12 +68,13 @@ const Solid = (() => {
      A closed part joins back to its first ring. An open one starts and ends on the axis with flat caps. */
   const flat = run => run.length === 2 && run[0].x === run[1].x && run[0].y === run[1].y && run[0].a === run[1].a;
   const roundTriangles = ({ runs, closed }) => [...runs.flatMap(r => tube(r)), ...(closed ? [] : [...disc(runs[0][0], true), ...disc(runs.at(-1).at(-1))])];
-  const ductWall = ({ inner, outer }) => ({ title: 'Duct', closed: true, runs: [outer, [outer.at(-1), inner.at(-1)], [...inner].reverse()] });
-  const ductAir = ({ inner }) => ({ title: 'Air', runs: [inner] });
+  // The lip and the duct are separate faces, which keeps both exact and lets CAD select the lip on its own
+  const ductWall = ({ inner, outer, lip }) => ({ title: 'Duct', closed: true, runs: [outer.slice(0, lip + 1), outer.slice(lip), [outer.at(-1), inner.at(-1)], inner.slice(lip).reverse(), inner.slice(0, lip + 1).reverse()] });
+  const ductAir = ({ inner, lip }) => ({ title: 'Air', runs: [inner.slice(0, lip + 1), inner.slice(lip)] });
 
   // ---------- spike inlet ----------
   /* geo from Cone.analyse, Rc the lip radius. After the lip the passage keeps its area and turns to face the engine. */
-  function spikeParts(geo, Rc, wall) {
+  function spikeParts(geo, Rc, wall, { edge, wedge }) {
     const c = geo.cone * PI / 180, F = geo.foot.map(v => v * Rc), Lp = geo.lip.map(v => v * Rc), gap0 = geo.gap * Rc, area = (F[1] + Lp[1]) * gap0, turn = 2.5 * gap0, n = 24, body = [], roof = [];
     const put = (x, r, f) => { const k = cos(f), g = k > 1e-9 ? (-r + sqrt(r * r + k * area)) / k : area / (2 * r); body.push({ x, y: 0, a: 0, r }); roof.push({ x: x - g * sin(f), y: 0, a: 0, r: r + g * k }); };
     put(F[0], F[1], c);
@@ -73,8 +82,8 @@ const Solid = (() => {
     const end = body.at(-1), more = 1.5 * gap0; for (let i = 1; i <= 4; i++) put(end.x + more * i / 4, end.r, 0);
     const tip = Math.min(.004 * Rc, 1), cone = Array.from({ length: 12 }, (_, i) => { const r = tip + (F[1] - tip) * i / 12; return { x: r / Math.tan(c), y: 0, a: 0, r }; });
     const s = [0]; roof.forEach((q, i) => { if (i) s.push(s[i - 1] + hypot(q.x - roof[i - 1].x, q.r - roof[i - 1].r)); });
-    const skin = roof.map((q, i) => { const u = Math.min(1, s[i] / (6 * wall)); return { ...q, r: q.r + wall * u * (2 - u) }; });
-    return { spike: { title: 'Spike', runs: [[...cone, ...body]] }, cowl: { title: 'Cowl', closed: true, runs: [skin, [skin.at(-1), roof.at(-1)], [...roof].reverse()] },
+    const t0 = Math.min(edge, wall * .9), skin = roof.map((q, i) => ({ ...q, r: q.r + wall - (wall - t0) * Math.exp(-s[i] * Math.tan(wedge * PI / 180) / (wall - t0)) }));
+    return { spike: { title: 'Spike', runs: [[...cone, ...body]] }, cowl: { title: 'Cowl', closed: true, runs: [skin, [skin.at(-1), roof.at(-1)], [...roof].reverse(), ...(t0 > 0 ? [[roof[0], skin[0]]] : [])] },
       air: { title: 'Air', closed: true, runs: [roof, [roof.at(-1), body.at(-1)], [...body].reverse(), [body[0], roof[0]]] }, body, roof, skin, cone };
   }
   function prism(q, z0, z1) {
@@ -161,6 +170,6 @@ const Solid = (() => {
     }));
   }
   function save(name, data, type = 'application/octet-stream') { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([data], { type })); a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); }
-  return { ductRings, ductWall, ductAir, spikeParts, rampOutlines, roundTriangles, tube, ears, at, prism, volume, stl, stepRound, stepPrisms, save, SEG };
+  return { lipShape, ductRings, ductWall, ductAir, spikeParts, rampOutlines, roundTriangles, tube, ears, at, prism, volume, stl, stepRound, stepPrisms, save, SEG };
 })();
 if (typeof module !== 'undefined') module.exports = Solid;

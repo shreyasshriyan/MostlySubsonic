@@ -120,6 +120,18 @@ def mach_for(mdot, D, pt, Tt, g=1.4):
         raise Choked(f"This throat passes {most:.3g} kg/s at most") from None
 
 
+def sharp_lip(M0, M1, g=1.4):
+    """Recovery just inside a perfectly sharp lip, the worst a lip can do.
+
+    M0 is the flight Mach number and M1 the one inside. Fradenburgh and Wyatt, NACA Report
+    1193: a sharp edge has no area for suction to act on, so momentum has to balance without
+    it. Slower air than M0 inside spills with no loss.
+    """
+    t = gas.tt_t(M1, g) / gas.tt_t(M0, g)
+    p = 1 / (1 + g * M1 * M1 - g * M0 * M1 * sqrt(t))
+    return min(1.0, p * t ** (g / (g - 1))) if M1 > M0 else 1.0
+
+
 # Published tests. recovery is measured and area averaged at the engine face.
 TESTS = {
     "NASA S-duct": dict(args=dict(throat_mach=0.6, D=0.2042, length=5.0, offset=1.3397, area_ratio=(12.57 / 10.21) ** 2,

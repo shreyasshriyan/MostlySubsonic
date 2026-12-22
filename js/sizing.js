@@ -8,13 +8,14 @@
   // key: label, unit, min, max, step, which types use it
   const FIELD = { M: ['Flight Mach', '', 0, 8, .05], h: ['Altitude', 'km', 0, 40, .5], mdot: ['Engine airflow', 'kg/s', .01, 1000, 1], need: ['Recovery needed', '%', 1, 100, .5],
     face: ['Engine face diameter', 'mm', 20, 4000, 10, 's straight'], L: ['Duct length', 'mm', 20, 20000, 50, 's straight'], off: ['Offset', 'mm', 0, 8000, 10, 's'], aspect: ['Width over height', '', .3, 5, .1, 'ramp'],
-    Mth: ['Throat Mach', '', .3, .85, .01, 's straight'], cr: ['Lip area over throat area', '', 1.05, 1.6, .01, 's straight'], rough: ['Wall roughness', 'µm', 0, 100, 1, 's straight'], wall: ['Wall thickness', 'mm', .5, 100, .5] };
-  const base = { type: 's', M: .8, h: 11, mdot: 16, need: 96, face: 600, L: 2200, off: 500, aspect: 1.2, Mth: .6, cr: 1.25, rough: 0, wall: 6, kind: 'arcs', n: 3, mode: 'ramjet', custom: null };
+    Mth: ['Throat Mach', '', .3, .85, .01, 's straight'], rough: ['Wall roughness', 'µm', 0, 100, 1, 's straight'], wall: ['Wall thickness', 'mm', .5, 100, .5],
+    cr: ['Lip area over throat area', '', 1.02, 1.6, .01, 's straight'], dh: ['Lip width over cowl width', '', .7, .99, .01, 's straight'], li: ['Inside, length over depth', '', 1, 4, .1, 's straight'], lo: ['Outside, length over depth', '', 1, 8, .1, 's straight'], edge: ['Edge thickness', 'mm', 0, 10, .1, 'cone ramp'], wedge: ['Cowl wedge angle', '°', 3, 20, .5, 'cone ramp'] };
+  const base = { type: 's', M: .8, h: 11, mdot: 16, need: 96, face: 600, L: 2200, off: 500, aspect: 1.2, Mth: .6, cr: 1.3, dh: .9, li: 2, lo: 3, edge: .5, wedge: 6, rough: 0, wall: 6, kind: 'arcs', n: 3, mode: 'ramjet', custom: null };
   const T = { NASA: { p: 101325, T: 288.15 } };
   const EX = [
     ['Business jet S-duct', { ...base }],
     ['NASA S-duct', { ...base, M: 0, h: 0, mdot: +(Duct.flow(.6) * Math.PI * .2042 ** 2 / 4 * T.NASA.p / Math.sqrt(Duct.R * T.NASA.T)).toFixed(3), face: 251.4, L: 1021, off: 273.6, wall: 4 }],
-    ['RAE M2129', { ...base, M: .2, h: 0, mdot: 2.62, face: 152.4, L: 457.2, off: 137.2, Mth: .59, wall: 3, kind: 'cosine' }],
+    ['RAE M2129', { ...base, M: .2, h: 0, mdot: 2.62, face: 152.4, L: 457.2, off: 137.2, Mth: .59, cr: 1.25, wall: 3, kind: 'cosine' }],
     ['Straight, Mach 1.4', { ...base, type: 'straight', M: 1.4, h: 12, mdot: 40, need: 93, face: 850, L: 2000, off: 0 }],
     ['Spike, Mach 2.2', { ...base, type: 'cone', M: 2.2, h: 16, mdot: 30, need: 85 }],
     ['Ramp, Mach 3', { ...base, type: 'ramp', M: 3, h: 20, mdot: 30, need: 81 }]];
@@ -29,12 +30,12 @@
   // ---------- solids and the 3D model ----------
   function parts(q, r) {
     if (sub(q.type)) {
-      const most = Math.max(r.lip / 2, q.face / 2) + q.wall, tight = Duct.bendRadius(q.L / r.D, r.off / r.D, q.kind) * r.D;
+      const most = Math.max(r.lip / 2 / q.dh, r.lip / 2 + q.wall, q.face / 2 + q.wall), tight = Duct.bendRadius(q.L / r.D, r.off / r.D, q.kind) * r.D;
       if (tight < most) throw new Error('This duct would pass through itself, which is highly improbable. Its bend is tighter than the duct is wide. Make the duct longer or the offset smaller');
-      const rings = Solid.ductRings(r.d.shape, r.D, q.cr, q.wall); return { rings, solid: [Solid.ductWall(rings)], air: [Solid.ductAir(rings)] };
+      const rings = Solid.ductRings(r.d.shape, r.D, q.wall, q); return { rings, solid: [Solid.ductWall(rings)], air: [Solid.ductAir(rings)] };
     }
-    if (q.type === 'cone') { const k = Solid.spikeParts(r.c, r.Rc, q.wall); return { k, solid: [k.spike, k.cowl], air: [k.air] }; }
-    const o = Solid.rampOutlines(r.g.geometry, q.mode, r.H, q.wall), z = r.W / 2; return { o, solid: [['Ramp', o.ramp, -z, z], ['Cowl', o.cowl, -z, z], ['Side left', o.side, z, z + q.wall], ['Side right', o.side, -z - q.wall, -z]], air: [['Air', o.air, -z, z]] };
+    if (q.type === 'cone') { const k = Solid.spikeParts(r.c, r.Rc, q.wall, q); return { k, solid: [k.spike, k.cowl], air: [k.air] }; }
+    const o = Solid.rampOutlines(r.g.geometry, q.mode, r.H, q.wall, q), z = r.W / 2; return { o, solid: [['Ramp', o.ramp, -z, z], ['Cowl', o.cowl, -z, z], ['Side left', o.side, z, z + q.wall], ['Side right', o.side, -z - q.wall, -z]], air: [['Air', o.air, -z, z]] };
   }
   const triangles = list => list.flatMap(p => Array.isArray(p) ? Solid.prism(...p.slice(1)) : Solid.roundTriangles(p));
   const F32 = list => new Float32Array(list.flat()), tri = (t, v, n) => t.flatMap(([a, b, c]) => { const u = b.map((x, i) => x - a[i]), w = c.map((x, i) => x - a[i]), k = n || [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]]; return [a, b, c].map(p => [...p, ...k, v]); });
@@ -63,7 +64,7 @@
       const rc = r.lip / 2, far = rc * Math.sqrt(Math.min(r.stream, 5)), M0 = q.M > 1 ? P.normalShock(q.M).M : Math.max(q.M, .12), front = Array.from({ length: 9 }, (_, i) => { const u = i / 9; return { x: inner[0].x - r.lip * 1.3 * (1 - u), y: 0, a: 0, r: far + (rc - far) * u * u * (3 - 2 * u), M: M0 + (ml - M0) * u * u }; });
       const path = [...front, ...inner.map((g, i) => ({ ...g, M: Ms[i] }))], pace = q.L / 2.6 / q.Mth;
       for (let i = 0; i < 90; i++) { const f = Math.PI * (1 + next()), e = Math.sqrt(next()) * .93; lanes.push(lane(path.map(g => { const y = g.r * e * Math.sin(f) * -1 * (i % 2 ? 1 : -1), z = -g.r * e * Math.abs(Math.cos(f)); return [g.x - y * Math.sin(g.a), g.y + y * Math.cos(g.a), z]; }), path.map(g => g.M * pace))); }
-      const top = Math.max(rc, q.face / 2) + q.wall; lo = [front[0].x, Math.min(-rc - q.wall, r.off - top), -top]; hi = [q.L + top * .2, Math.max(rc + q.wall, r.off + top), top];
+      const top = Math.max(...outer.map(g => g.r)); lo = [front[0].x, Math.min(-top, r.off - top), -top]; hi = [q.L + top * .2, Math.max(top, r.off + top), top];
     } else if (q.type === 'cone') {
       const { body, roof, skin: hull, cone } = k.k, Mi = r.c.surfaceMach, M2 = r.c.M2; range = [M2, q.M]; const c = M => (M - range[0]) / (range[1] - range[0]);
       put([...skin([...cone, body[0]], () => c(Mi)), ...skin(body, () => c(M2)), ...skin(hull, () => -1), ...skin([...roof].reverse(), () => c(M2)), ...skin([hull.at(-1), roof.at(-1)], () => -1), ...skin([body.at(-1), { ...body.at(-1), r: .01 }], () => -1)], all);
@@ -96,6 +97,8 @@
   // ---------- words ----------
   function facts(q, r) {
     const need = q.need / 100, ok = (t, n) => ['ok', t, n], see = (t, n) => ['see', t, n], bad = (t, n) => ['bad', t, n], c = [], big = [], size = [];
+    // The outside of the cowl is a wedge in the free stream. Past the limit its shock detaches and drag jumps
+    const outer = (q, lean) => { const a = lean + q.wedge, most = P.theta(q.M, P.betaMax(q.M)); return a <= most ? ok('Cowl lip', `Its outside meets the air at ${a.toFixed(0)}°, under the ${most.toFixed(0)}° where the shock there would detach.`) : see('Cowl lip', `Its outside meets the air at ${a.toFixed(0)}°. Past ${most.toFixed(0)}° the shock there detaches, which adds a lot of drag. ${q.type === 'ramp' ? 'Fewer ramps, or a turn back inside the inlet, lower it.' : 'Real spikes turn some of the flow back inside the inlet to lower it.'}`); };
     const goal = r.recovery >= need ? ok('Recovery', `${pc(r.recovery)} against the ${q.need}% you need.`) : bad('Recovery', `${pc(r.recovery)} is short of the ${q.need}% you need.${q.type === 's' ? ' A longer duct or a smaller offset helps.' : q.type === 'ramp' && q.n < 5 && q.mode === 'ramjet' ? ' More ramps help.' : ''}`); c.push(goal);
     if (sub(q.type)) {
       const margin = 1 - q.mdot / r.d.choke, s = r.stream;
@@ -105,45 +108,77 @@
       c.push(r.M2 >= .35 && r.M2 <= .52 ? ok('Engine face', `Mach ${r.M2.toFixed(2)}. Most engines want about 0.4 to 0.5.`) : see('Engine face', `Mach ${r.M2.toFixed(2)}. Most engines want about 0.4 to 0.5, so check yours.`));
       if (r.off) c.push(r.off / q.L <= .302 ? ok('Bend', `The offset is ${pc(r.off / q.L, 0)} of the length, within the range of the two test ducts.`) : see('Bend', `The offset is ${pc(r.off / q.L, 0)} of the length. The test ducts stop at 30%, so the real loss may be higher.`));
       c.push(r.ar <= 1.55 ? ok('Widening', `The area grows ${r.ar.toFixed(2)} times, about what the test ducts do.`) : see('Widening', `The area grows ${r.ar.toFixed(2)} times. The test ducts stop at 1.52, so the flow may separate sooner.`));
+      const still = 1 - Duct.sharpLip(0, q.Mth), now = 1 - Duct.sharpLip(Math.min(q.M, 1), q.Mth);
+      c.push(q.cr >= 1.25 ? ok('Lip', `Area ratio ${q.cr.toFixed(2)}. Boeing and NASA used about 1.30 to 1.35 to keep the air attached at take-off.`) : see('Lip', `An area ratio of ${q.cr.toFixed(2)} is thin for take-off, where a fully sharp lip would lose ${pc(still, 0)}. Boeing and NASA used about 1.30 to 1.35.${now > .005 ? ` At this speed it could lose up to ${pc(now, 0)}, which the estimate above does not count.` : ''}`));
       if (q.M > 1) c.push(see('Shock', `The normal shock ahead of the lip costs ${pc(1 - r.ns)} of the total pressure.${q.M > 1.4 ? ' Try a spike or ramps.' : ''}`));
       size.push(['Lip diameter', r.lip], ['Throat diameter', r.D], ['Engine face diameter', q.face], ['Lip to throat', r.D * (Math.sqrt(q.cr) - 1)], ['Throat to engine face', q.L], ['Offset', r.off], ['Wall', q.wall]);
     } else if (q.type === 'cone') {
       const g = r.c; big.push(['Pressure recovery', pc(g.recovery), `${g.recovery >= P.mil(q.M) ? 'Above' : 'Below'} the MIL-E-5008B reference of ${pc(P.mil(q.M))}, before friction`], ['Lip diameter', mm(2 * r.Rc) + ' mm', 'Takes in all the air ahead of it'], ['Cone half angle', g.cone.toFixed(1) + '°', 'Gives the highest recovery at this Mach'], ['Shock angle', g.beta.toFixed(1) + '°', 'Meets the lip'], ['Mach after the last shock', g.M2.toFixed(2), `Mach ${g.M1.toFixed(2)} ahead of it`]);
-      c.push(ok('Shock', `The cone shock is attached and meets the lip at Mach ${q.M.toFixed(2)}.`), see('Support', 'The spike needs struts to hold it. Add them in CAD.'), see('Diffuser', `The passage ends just after the throat at Mach ${g.M2.toFixed(2)}. Add a widening duct up to the engine face.`)); if (r.recovery < need) c.push(see('Option', 'Real spikes often use two cone angles or a curved spike for higher recovery. This page sizes one cone.'));
+      c.push(ok('Shock', `The cone shock is attached and meets the lip at Mach ${q.M.toFixed(2)}.`), outer(q, r.c.cone), see('Support', 'The spike needs struts to hold it. Add them in CAD.'), see('Diffuser', `The passage ends just after the throat at Mach ${g.M2.toFixed(2)}. Add a widening duct up to the engine face.`)); if (r.recovery < need) c.push(see('Option', 'Real spikes often use two cone angles or a curved spike for higher recovery. This page sizes one cone.'));
       const e = r.k; size.push(['Lip diameter', 2 * r.Rc], ['Lip distance from the tip', g.lip[0] * r.Rc], ['Gap at the lip', g.gap * r.Rc], ['Widest part of the spike', e ? 2 * Math.max(...e.body.map(b => b.r)) : 0], ['Total length', e ? e.roof.at(-1).x : 0], ['Wall', q.wall]);
     } else {
       const g = r.g, st = g.stations, hot = g.T * r.a.T, a = g.ramps.map(x => x.toFixed(1) + '°').join(', '), lean = st[g.ramps.length].angle;
       big.push(['Pressure recovery', pc(g.recovery), `${g.recovery >= P.mil(q.M) ? 'Above' : 'Below'} the MIL-E-5008B reference of ${pc(P.mil(q.M))}, before friction`], ['Capture size', `${mm(r.W)} × ${mm(r.H)}`, 'Width by height, mm'], [g.ramps.length > 1 ? 'Ramp angles' : 'Ramp angle', a, q.custom ? 'Your own angles, from first to last' : q.mode === 'ramjet' ? 'Each turns the flow by this much. Best for this Mach' : 'Each turns the flow by this much, with equal shocks'], ['Mach after the last shock', g.M2.toFixed(2), `Pressure up ${g.p.toFixed(1)} times`], ['Air temperature there', Math.round(hot) + ' K', `${Math.round(r.a.T)} K outside`]);
       c.push(ok('Shocks', `Every shock is attached and meets the lip at Mach ${q.M.toFixed(2)}.`)); if (hot > 800) c.push(see('Heat', 'Above about 800 K real air departs from this model.'));
+      c.push(outer(q, q.mode === 'ramjet' ? lean : 0));
       if (q.mode === 'scramjet') c.push(g.internal <= g.kantrowitz ? ok('Starting', `Internal contraction ${g.internal.toFixed(2)} is under the Kantrowitz limit of ${g.kantrowitz.toFixed(2)}.`) : see('Starting', `Internal contraction ${g.internal.toFixed(2)} is over the Kantrowitz limit of ${g.kantrowitz.toFixed(2)}, so it needs help to start.`));
-      else { if (lean > 20) c.push(see('Cowl', `The cowl leans ${lean.toFixed(0)}° into the stream, which adds drag this page does not count.`)); c.push(see('Diffuser', 'The passage ends just after the throat. Add a widening duct up to the engine face.')); }
+      else { c.push(see('Diffuser', 'The passage ends just after the throat. Add a widening duct up to the engine face.')); }
       const o = r.k; size.push(['Capture width', r.W], ['Capture height', r.H], ['Lip distance from the tip', g.geometry.lip[0] * r.H], ['Throat height', g.geometry.throat * r.H], ['Total length', o ? o.air[g.geometry.corners.length + 2][0] : 0], ['Wall', q.wall]);
     }
     return { c, big, size };
   }
 
   // ---------- page ----------
-  const viewer = (() => { try { return Viewer($('cv')); } catch { return null; } })(); if (!viewer) $('no3d').hidden = false;
-  $('types').innerHTML = Object.entries(TYPES).map(([k, t]) => `<button data-t="${k}" id="t-${k}">${t}</button>`).join('');
-  const box = k => { const [t, u, a, b, s, on] = FIELD[k]; return `<div class="f" data-on="${on || ''}" id="w-${k}"><label for="${k}">${t}</label><span class="u"><input type="number" id="${k}" min="${a}" max="${b}" step="${s}">${u}</span></div>`; };
-  $('needs').innerHTML = ['M', 'h', 'mdot', 'need'].map(box).join(''); $('space').innerHTML = ['face', 'L', 'off', 'aspect'].map(box).join(''); $('choices').innerHTML = ['Mth', 'cr', 'rough'].map(box).join(''); $('wallbox').innerHTML = box('wall');
+  const sky = Sky($('sky')), viewer = (() => { try { return Viewer($('cv')); } catch { return null; } })(); if (!viewer) $('no3d').hidden = false;
+  const ICON = { s: '<path d="M3 19c14 0 14-12 40-12"/><path d="M3 27c18 0 20-9 40-9"/><path class="a" d="M3 23h9"/>', straight: '<path d="M3 9c14 0 20-4 40-4"/><path d="M3 21c14 0 20 4 40 4"/><path class="a" d="M3 15h16"/>', cone: '<path d="M18 4c8-2 14-2 25-2"/><path d="M18 26c8 2 14 2 25 2"/><path class="a" d="M43 9H28L4 15l24 6h15"/>', ramp: '<path d="M27 6l16-4"/><path class="a" d="M3 26l12-4 10-6 8-3h10"/><path d="M3 26h40"/>' };
+  $('types').innerHTML = Object.entries(TYPES).map(([k, t]) => `<button data-t="${k}" id="t-${k}"><svg viewBox="0 0 46 30" aria-hidden="true">${ICON[k]}</svg><b>${t}</b><small>Mach ${LIMIT[k].join(' to ')}</small></button>`).join('');
+  const box = k => { const [t, u, a, b, s, on] = FIELD[k], slide = k === 'M' || k === 'h'; return `<div class="f${slide ? ' slide' : ''}" data-on="${on || ''}" id="w-${k}"><label for="${k}">${t}</label><span class="in"><input type="number" id="${k}" min="${a}" max="${b}" step="${s}"><i>${u}</i></span>${slide ? `<input type="range" id="${k}-r" aria-label="${t}" min="${a}" max="${b}" step="${s}">` : ''}</div>`; };
+  $('needs').innerHTML = ['M', 'h', 'mdot', 'need'].map(box).join(''); $('space').innerHTML = ['face', 'L', 'off', 'aspect'].map(box).join(''); $('choices').innerHTML = ['Mth', 'rough'].map(box).join(''); $('lipbox').innerHTML = ['cr', 'li', 'dh', 'lo', 'edge', 'wedge', 'wall'].map(box).join('');
+  const MARK = { ok: '<svg viewBox="0 0 26 26" role="img" aria-label="Good"><circle cx="13" cy="13" r="12" fill="none" stroke="var(--rule)" stroke-width="2"/><path d="M8 13.5l3.4 3.4L18.500 9.500" fill="none" stroke="var(--ink)" stroke-width="2.600" stroke-linecap="round" stroke-linejoin="round"/></svg>', see: '<svg viewBox="0 0 26 26" role="img" aria-label="Look at this"><circle cx="13" cy="13" r="12" fill="none" stroke="var(--hot)" stroke-width="2"/><path d="M13 7v7.500M13 18.500v.100" stroke="var(--say)" stroke-width="3" stroke-linecap="round"/></svg>', bad: '<svg viewBox="0 0 26 26" role="img" aria-label="Not met"><circle cx="13" cy="13" r="13" fill="var(--hot)"/><path d="M9 9l8 8M17 9l-8 8" stroke="#fff" stroke-width="2.600" stroke-linecap="round"/></svg>' };
   $('ex').innerHTML = '<option value="">Open an example…</option>' + EX.map((e, i) => `<option value="${i}">${e[0]}</option>`).join('');
   let saved = JSON.stringify(S), P3 = null, wait = 0; const commit = () => { const s = JSON.stringify(S); if (s !== saved) { hist.push(saved); if (hist.length > 60) hist.shift(); saved = s; } };
   function render() {
     err = ''; let shapeErr = ''; try { R = solve(S); } catch (e) { R = null; err = e instanceof Duct.Choked ? 'Don\'t panic. The duct chokes before the engine gets its air. Lower the throat Mach number or shorten the duct' : e.message; }
     P3 = null; if (R) try { P3 = parts(S, R); R.k = P3.k || P3.o; } catch (e) { shapeErr = e.message; }
     for (const b of $('types').children) b.setAttribute('aria-pressed', b.dataset.t === S.type);
-    for (const k in FIELD) { const e = $(k); if (document.activeElement !== e) e.value = +S[k].toFixed(4); const on = $('w-' + k).dataset.on; $('w-' + k).hidden = on && !on.split(' ').includes(S.type); }
-    [$('M').min, $('M').max] = LIMIT[S.type]; $('w-M').querySelector('label').textContent = `Flight Mach (${LIMIT[S.type].join(' to ')})`;
+    sky(S.h, S.M); for (const k in FIELD) { const e = $(k), r = $(k + '-r'); if (document.activeElement !== e) e.value = +S[k].toFixed(4); if (r) { if (k === 'M') [r.min, r.max] = LIMIT[S.type]; r.value = S[k]; r.style.setProperty('--p', (S[k] - r.min) / (r.max - r.min) * 100 + '%'); } const on = $('w-' + k).dataset.on; $('w-' + k).hidden = on && !on.split(' ').includes(S.type); }
+    [$('M').min, $('M').max] = LIMIT[S.type]; $('w-M').querySelector('label').textContent = `Flight Mach, ${LIMIT[S.type].join(' to ')}`;
     $('space-h').textContent = sub(S.type) ? 'Space in the aircraft' : 'Shape'; $('space-w').hidden = S.type === 'cone'; $('choices-w').hidden = !sub(S.type); $('kinds').hidden = S.type !== 's'; $('ramp-w').hidden = S.type !== 'ramp';
     for (const b of $('kinds').querySelectorAll('button')) b.setAttribute('aria-pressed', b.dataset.k === S.kind); for (const b of $('modes').children) b.setAttribute('aria-pressed', b.dataset.m === S.mode); $('nr').textContent = S.n + (S.n > 1 ? ' ramps' : ' ramp'); $('less').disabled = S.n < 2; $('more').disabled = S.n > 4; $('own').hidden = !S.custom;
-    $('read').innerHTML = R ? `<b>${pc(R.recovery)}</b> recovery<br>${R.recovery >= S.need / 100 ? 'Meets' : 'Misses'} the ${S.need}% you need` : '';
     $('warn').textContent = [err || shapeErr].filter(Boolean).map(s => s + '.').join(''); $('undo').disabled = !hist.length;
-    const w = R && facts(S, R); $('out').innerHTML = w ? w.big.map(b => `<div><dt>${b[0]}</dt><dd class="n">${b[1]}</dd><dd>${b[2]}</dd></div>`).join('') : ''; $('checks').innerHTML = w ? w.c.map(([s, t, n]) => `<li class="${s}"><b>${{ ok: 'Good', see: 'Look at this', bad: 'Not met' }[s]}</b><span><strong>${t}.</strong> ${esc(n)}</span></li>`).join('') : '<li class="bad"><b>Not met</b><span>For now this inlet is mostly imaginary. The message over the model says what to change.</span></li>';
-    if (P3) { const m = model(S, R, P3); viewer?.set(m); $('lg').hidden = false; $('lo').textContent = 'Mach ' + m.range[0].toFixed(2); $('hi').textContent = m.range[1].toFixed(2); const v = Solid.volume(triangles(P3.solid)) / 1e6, a = Solid.volume(triangles(P3.air)) / 1e6, lit = x => +x.toPrecision(3) + ' L'; $('sizes').innerHTML = [...w.size.map(([t, x]) => [t, mm(x) + ' mm']), ['Solid volume', lit(v)], ['Air volume', lit(a)]].map(([t, x]) => `<tr><td>${t}</td><td>${x}</td></tr>`).join(''); }
+    const w = R && facts(S, R); $('out').innerHTML = w ? w.big.map((b, i) => `<div><dt>${b[0]}</dt><dd class="n${b[1].length > 11 ? ' long' : ''}">${b[1]}${i ? '' : `<span class="pill${R.recovery >= S.need / 100 ? '' : ' no'}">${R.recovery >= S.need / 100 ? 'Meets' : 'Misses'} ${S.need}%</span>`}</dd><dd>${b[2]}</dd></div>`).join('') : '<div><dt>Pressure recovery</dt><dd class="n">–</dd><dd>No working inlet yet</dd></div>'; $('checks').innerHTML = w ? w.c.map(([s, t, n]) => `<li class="${s}">${MARK[s]}<span><strong>${t}.</strong> ${esc(n)}</span></li>`).join('') : `<li class="bad">${MARK.bad}<span>For now this inlet is mostly imaginary. The message over the model says what to change.</span></li>`;
+    if (P3) { const m = model(S, R, P3); viewer?.set(m); $('lg').hidden = false; $('lg0').textContent = 'Mach ' + m.range[0].toFixed(2); $('lg1').textContent = m.range[1].toFixed(2); const v = Solid.volume(triangles(P3.solid)) / 1e6, a = Solid.volume(triangles(P3.air)) / 1e6, lit = x => +x.toPrecision(3) + ' L'; $('sizes').innerHTML = [...w.size.map(([t, x]) => [t, mm(x) + ' mm']), ['Solid volume', lit(v)], ['Air volume', lit(a)]].map(([t, x]) => `<tr><td>${t}</td><td>${x}</td></tr>`).join(''); }
     else { viewer?.set({ parts: [], lanes: [], box: [[0, 0, 0], [1, 1, 1]] }); $('lg').hidden = true; $('sizes').innerHTML = '<tr><td>No shape to measure yet.</td></tr>'; }
-    for (const k of ['st-solid', 'st-air', 'stl-solid', 'stl-air']) $(k).disabled = !P3; $('csv').hidden = S.type === 'ramp'; $('csv').disabled = !P3; $('deep').hidden = S.type !== 'ramp'; $('deep').disabled = !R;
+    for (const b of document.querySelectorAll('.get button, #lipband .row button')) b.disabled = !P3; $('cad').disabled = !P3; lip(); $('deep').hidden = S.type !== 'ramp'; $('deep').disabled = !R;
     clearTimeout(wait); wait = setTimeout(charts, 60); try { localStorage[KEY] = JSON.stringify(S); } catch { /* storage is optional */ }
+  }
+
+  // ---------- the lip ----------
+  function lip() {
+    const el = $('lipd'); if (!P3) { el.innerHTML = ''; $('lipt').innerHTML = $('lipsay').textContent = $('lipc').textContent = ''; return; }
+    const p = Profile.lip(S, R, P3), W = el.clientWidth || 500, H = el.clientHeight || 420, duct = sub(S.type), row = [];
+    $('lipsay').textContent = duct ? 'The lip bends air into the inlet. At take-off the engine pulls air in from all around, and a thin lip lets it separate. In fast flight a thick one adds drag.' : 'Every shock meets here. A supersonic lip is nearly sharp, to keep its own shock small.';
+    let pts, top, view;
+    if (duct) { const x1 = Math.max(p.a * .45, p.e - p.a) + p.R * .08; view = [-p.a - p.R * .16, p.rt - p.R * .1, x1, p.R + p.R * .08]; pts = [...[...p.inside].reverse(), ...p.outside]; const rings = P3.rings; top = { in: [[x1 * 1.6, p.rt]], out: [[x1 * 1.6, p.R]] }; }
+    else { const L = p.inside[0], w = S.wall * 5; view = [L[0] - w * .55, L[1] - w * .5, L[0] + w, L[1] + w * .62]; pts = [...[...p.inside].reverse(), ...p.outside]; }
+    const k = Math.min(W / (view[2] - view[0]), H / (view[3] - view[1])), cx = (view[0] + view[2]) / 2, cy = (view[1] + view[3]) / 2, X = x => W / 2 + (x - cx) * k, Y = y => H / 2 - (y - cy) * k, at = q => `${X(q[0]).toFixed(1)} ${Y(q[1]).toFixed(1)}`;
+    // Solid, then the two curves on top of it
+    const shape = duct ? [top.in[0], ...pts, top.out[0]] : pts, id = 'lipclip';
+    let g = `<defs><clipPath id="${id}"><rect width="${W}" height="${H}" rx="18"/></clipPath></defs><g clip-path="url(#${id})"><rect width="${W}" height="${H}" fill="var(--bg)" opacity=".55"/>`;
+    if (!duct) { const L = p.inside[0], far = S.wall * 9, ang = S.type === 'cone' ? [R.c.beta] : R.g.stations.slice(1, R.g.ramps.length + 1).map((q, i) => R.g.stations[i].angle + q.beta); g += ang.map(a => `<path d="M${at([L[0] - far * Math.cos(rad(a)), L[1] - far * Math.sin(rad(a))])}L${at(L)}" stroke="var(--ink)" stroke-width="1.500" stroke-dasharray="7 6" fill="none"/>`).join(''); }
+    g += `<path d="M${shape.map(at).join('L')}Z" fill="#0c1c33" stroke="light-dark(#0c1c33,#5d7799)"/><path d="M${(duct ? [...[...p.inside].reverse()] : [...p.inside].reverse()).map(at).join('L')}" fill="none" stroke="#ff5a1f" stroke-width="5" stroke-linecap="round"/><path d="M${p.outside.map(at).join('L')}" fill="none" stroke="light-dark(#fff,#fff)" stroke-width="5" stroke-linecap="round"/></g>`;
+    const text = (x, y, t, a = 'start', c = '') => `<text x="${x}" y="${y}" text-anchor="${a}" style="font-weight:600;${c}">${t}</text>`, dim = (a, b, t, side) => { const [x1, y1, x2, y2] = [X(a[0]), Y(a[1]), X(b[0]), Y(b[1])], v = Math.abs(x1 - x2) < 1; return `<path d="M${x1} ${y1}L${x2} ${y2}M${v ? `${x1 - 5} ${y1}h10M${x2 - 5} ${y2}h10` : `${x1} ${y1 - 5}v10M${x2} ${y2 - 5}v10`}" stroke="var(--ink)" stroke-width="1.500" fill="none"/>` + (v ? text(x1 + side * 10, (y1 + y2) / 2 + 5, t, side > 0 ? 'start' : 'end') : text((x1 + x2) / 2, y1 + side * 20 + (side > 0 ? 6 : 0), t, 'middle')); };
+    if (duct) {
+      const lx = -p.a - p.R * .035, gy = p.rt - p.R * .035;
+      g += dim([-p.a, gy], [0, gy], mm(p.a), 1) + dim([lx, p.rt], [lx, p.rc], mm(p.b), -1) + dim([lx, p.rc], [lx, p.R], mm(p.d), -1) + text(X(-p.a + p.e * .5), Y(p.R) - 12, `Outside ${mm(p.e)} long`, 'middle');
+      row.push(['Widest cowl', mm(2 * p.R) + ' mm'], ['Nose radius, inside', mm(p.nose.in) + ' mm'], ['Nose radius, outside', mm(p.nose.out) + ' mm'], ['Loss if this lip were sharp', `${pc(1 - Duct.sharpLip(Math.min(S.M, 1), S.Mth))} now, ${pc(1 - Duct.sharpLip(0, S.Mth))} standing still`]);
+      $('lipc').textContent = `Top edge of the inlet, to scale, in mm. Orange is the inside, white the outside. Inside ellipse: ${mm(p.a)} by ${mm(p.b)}. Outside: ${mm(p.e)} by ${mm(p.d)}.`;
+    } else {
+      const lean = S.type === 'cone' ? R.c.cone : S.mode === 'ramjet' ? R.g.stations[R.g.ramps.length].angle : 0, L = p.inside[0]; g += text(X(L[0]) - 14, Y(L[1]) - 14, 'Shocks meet here', 'end');
+      row.push(['Inside angle', lean.toFixed(1) + '°'], ['Outside angle', (lean + S.wedge).toFixed(1) + '°'], ['Shock detaches past', P.theta(S.M, P.betaMax(S.M)).toFixed(1) + '°'], ['Full thickness after', mm(Math.max(0, S.wall - Math.min(S.edge, S.wall * .9)) / Math.tan(rad(S.wedge))) + ' mm']);
+      $('lipc').textContent = 'The cowl lip, to scale. Orange is the inside, white the outside. Dashed lines are shocks.';
+    }
+    el.innerHTML = g; $('lipt').innerHTML = row.map(([a, b]) => `<tr><td>${a}</td><td>${b}</td></tr>`).join('');
   }
 
   // ---------- charts ----------
@@ -191,9 +226,9 @@
   }
 
   // ---------- events ----------
-  const say = t => { $('note').textContent = t; }, act = (fn, t = '') => { fn(); commit(); say(t); render(); };
-  $('types').addEventListener('click', e => { const t = e.target.dataset.t; if (!t || t === S.type) return; act(() => { const was = S.type; S.type = t; const [a, b] = LIMIT[t]; if (S.M < a || S.M > b) { S.M = sub(t) ? .8 : 2.2; S.h = sub(t) ? 11 : 16; } if (sub(was) !== sub(t)) S.need = sub(t) ? 96 : Math.round(P.mil(S.M) * 100); if (t === 's' && !S.off) S.off = Math.round(S.L * .2); }); });
-  const typed = (e, final) => { const k = e.target.id; if (!FIELD[k]) return; let v = parseFloat(e.target.value); const [, , a, b] = FIELD[k], lo = k === 'M' ? LIMIT[S.type][0] : a, hi = k === 'M' ? LIMIT[S.type][1] : b; if (!Number.isFinite(v) || !final && (v < lo || v > hi)) { if (final) e.target.value = S[k]; return; } S[k] = Math.min(hi, Math.max(lo, v)); if (final) { commit(); e.target.value = S[k]; } say(''); render(); };
+  let hush = 0; const say = t => { $('note').textContent = t; clearTimeout(hush); if (t) hush = setTimeout(() => { $('note').textContent = ''; }, 6000); }, act = (fn, t = '') => { fn(); commit(); say(t); render(); };
+  $('types').addEventListener('click', e => { const t = e.target.closest('button')?.dataset.t; if (!t || t === S.type) return; act(() => { const was = S.type; S.type = t; viewer?.enter(); const [a, b] = LIMIT[t]; if (S.M < a || S.M > b) { S.M = sub(t) ? .8 : 2.2; S.h = sub(t) ? 11 : 16; } if (sub(was) !== sub(t)) S.need = sub(t) ? 96 : Math.round(P.mil(S.M) * 100); if (t === 's' && !S.off) S.off = Math.round(S.L * .2); }); });
+  const typed = (e, final) => { const k = e.target.id.replace(/-r$/, ''); if (!FIELD[k]) return; let v = parseFloat(e.target.value); const [, , a, b] = FIELD[k], lo = k === 'M' ? LIMIT[S.type][0] : a, hi = k === 'M' ? LIMIT[S.type][1] : b; if (!Number.isFinite(v) || !final && (v < lo || v > hi)) { if (final) e.target.value = S[k]; return; } S[k] = Math.min(hi, Math.max(lo, v)); if (final) { commit(); if (e.target.type === 'number') e.target.value = S[k]; } render(); };
   document.addEventListener('input', e => typed(e, false)); document.addEventListener('change', e => typed(e, true));
   $('kinds').addEventListener('click', e => { if (e.target.dataset.k) act(() => { S.kind = e.target.dataset.k; }); }); $('modes').addEventListener('click', e => { if (e.target.dataset.m) act(() => { S.mode = e.target.dataset.m; S.custom = null; }); });
   $('less').addEventListener('click', () => act(() => { S.n--; S.custom = null; })); $('more').addEventListener('click', () => act(() => { S.n++; S.custom = null; })); $('meet').addEventListener('click', meet); $('best').addEventListener('click', () => act(() => { S.custom = null; }));
@@ -203,10 +238,14 @@
   $('zin').addEventListener('click', () => viewer?.zoom(1.25)); $('zout').addEventListener('click', () => viewer?.zoom(.8)); $('home').addEventListener('click', () => viewer?.home());
   const file = k => `mostlysubsonic_${{ s: 's-duct', straight: 'straight', cone: 'spike', ramp: 'ramp' }[S.type]}_${k}`, step = (n, l) => Array.isArray(l[0]) ? Solid.stepPrisms(n, l) : Solid.stepRound(n, l);
   for (const k of ['solid', 'air']) { $('st-' + k).addEventListener('click', () => Solid.save(file(k) + '.step', step(file(k), P3[k]))); $('stl-' + k).addEventListener('click', () => Solid.save(file(k) + '.stl', Solid.stl(triangles(P3[k])))); }
-  $('csv').addEventListener('click', () => { const rows = sub(S.type) ? P3.rings.inner.map(g => [g.x, g.y, g.r, g.a * 180 / Math.PI]) : P3.k.roof.map((g, i) => [P3.k.body[i].x, P3.k.body[i].r, g.x, g.r]); Solid.save(file('sections') + '.csv', (sub(S.type) ? 'x_mm,centre_y_mm,radius_mm,angle_deg\r\n' : 'spike_x_mm,spike_radius_mm,cowl_x_mm,cowl_radius_mm\r\n') + rows.map(r => r.map(v => v.toFixed(4)).join(',')).join('\r\n') + '\r\n', 'text/csv'); });
+  const lipOut = { csv: () => Solid.save(file('lip') + '.csv', Profile.lipCSV(Profile.lip(S, R, P3), S.type === 'ramp'), 'text/csv'), dxf: () => { const p = Profile.lip(S, R, P3); Solid.save(file('lip') + '.dxf', Profile.dxf([['Inside', p.inside, true], ['Outside', p.outside, true]])); }, xyz: () => Solid.save(file('lip') + '.txt', Profile.xyz(Profile.lipCurve(Profile.lip(S, R, P3))), 'text/plain') };
+  for (const k in lipOut) for (const n of ['', '2']) $(`lip-${k}${n}`).addEventListener('click', lipOut[k]);
+  $('csv').addEventListener('click', () => Solid.save(file('side-view') + '.csv', Profile.sectionCSV(Profile.section(S, P3)), 'text/csv')); $('dxf').addEventListener('click', () => Solid.save(file('side-view') + '.dxf', Profile.dxf(Profile.section(S, P3))));
+  $('cad').addEventListener('click', () => $('files').showModal()); $('files').addEventListener('click', e => { if (e.target === $('files')) $('files').close(); });
   $('link').addEventListener('click', async () => { const u = location.href.split('#')[0] + '#d=' + encodeURIComponent(JSON.stringify(S)); try { await navigator.clipboard.writeText(u); say('Link copied. It opens this exact design.'); } catch { say('Copying was blocked by the browser.'); } });
   $('deep').addEventListener('click', () => { try { const o = JSON.parse(localStorage['mostlysubsonic-shocks'] || '{}'); localStorage['mostlysubsonic-shocks'] = JSON.stringify({ S: { mode: S.mode, M: S.M, h: S.h, H: Math.min(2, Math.max(.05, +(R.H / 1000).toFixed(2))), f: 1, ramps: R.g.ramps.map(x => +x.toFixed(1)) }, kept: o.kept || [] }); location.href = 'shocks.html'; } catch { say('This browser is blocking storage, so the design could not be opened.'); } });
 
-  $('tests').innerHTML = Duct.TESTS.map((t, i) => { const other = Duct.TESTS[1 - i], fit = (() => { let a = 0, b = 3; for (let k = 0; k < 40; k++) { const m = (a + b) / 2; if (Duct.analyse({ ...other.args, bend: m, n: 60 }).recovery > other.recovery) a = m; else b = m; } return a; })(), d = Duct.analyse(t.args), blind = Duct.analyse({ ...t.args, bend: fit }); return `<tr><td>${t.name}</td><td>${pc(t.recovery)}</td><td>${pc(d.recovery)}</td><td>${pc(blind.recovery)}</td><td>${pc(d.best)}</td></tr>`; }).join('');
-  render(); const ro = new ResizeObserver(() => { clearTimeout(wait); wait = setTimeout(charts, 60); }); ro.observe($('pt'));
+  $('tests').innerHTML = Duct.TESTS.map((t, i) => { const other = Duct.TESTS[1 - i], fit = (() => { let a = 0, b = 3; for (let k = 0; k < 40; k++) { const m = (a + b) / 2; if (Duct.analyse({ ...other.args, bend: m, n: 60 }).recovery > other.recovery) a = m; else b = m; } return a; })(), d = Duct.analyse({ ...t.args, bend: fit }), x = v => (v - .95) / .05 * 100 + '%';
+    return `<div><h3>${t.name}</h3><div class="nums"><span><span class="big">${pc(t.recovery)}</span><small>measured</small></span><span><span class="big o">${pc(d.recovery)}</span><small>predicted</small></span></div><div class="gauge"><i class="h" style="left:${x(d.best)}"></i><i style="left:${x(t.recovery)}"></i><i class="o" style="left:${x(d.recovery)}"></i><span style="left:0;translate:0">95%</span><span style="left:${x(d.best)}">Without bend losses</span></div></div>`; }).join('');
+  render(); const ro = new ResizeObserver(() => { clearTimeout(wait); wait = setTimeout(() => { charts(); lip(); }, 60); }); ro.observe($('pt'));
 }

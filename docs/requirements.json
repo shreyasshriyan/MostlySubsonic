@@ -17,6 +17,8 @@
     {"id": "IN-13", "type": "Performance", "text": "The spike solver shall match published Taylor-Maccoll values to within 0.1% and conserve mass at the entry to within 0.1%.", "why": "The cone shock sets the size and recovery of the whole inlet.", "method": "Test"},
     {"id": "IN-14", "type": "Safety", "text": "The sizing page shall refuse an inlet that would choke or cannot be built, and give the reason.", "why": "A drawing of an inlet that cannot work is worse than no drawing.", "method": "Test"},
     {"id": "IN-15", "type": "Functional", "text": "A sized inlet shall pass the airflow asked for to within 0.1%, for every inlet type.", "why": "This is the requirement the user came with.", "method": "Analysis"},
-    {"id": "IN-16", "type": "Interface", "text": "CAD files shall open in an independent CAD kernel as closed, valid solids whose volume matches the model to within 0.5%.", "why": "A solid that looks right on screen can still fail in CAD.", "method": "Test"}
+    {"id": "IN-16", "type": "Interface", "text": "CAD files shall open in an independent CAD kernel as closed, valid solids whose volume matches the model to within 0.5%.", "why": "A solid that looks right on screen can still fail in CAD.", "method": "Test"},
+    {"id": "IN-17", "type": "Performance", "text": "The sharp-lip loss shall match NACA Report 1193, including its 79% recovery for a choked inlet standing still.", "why": "It is the worst case the lip shape has to prevent.", "method": "Test"},
+    {"id": "IN-18", "type": "Interface", "text": "Lip and side-view coordinates shall describe the same shape as the CAD solid to within 0.5% of its volume, and the DXF, CSV and XYZ files shall hold the same points.", "why": "A lip redrawn from the coordinates has to match the lip that was sized.", "method": "Test"}
   ]
 }

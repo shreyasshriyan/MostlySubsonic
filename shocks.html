@@ -4,58 +4,61 @@
 <meta charset="utf-8">
 <title>Mostly Subsonic shock design</title>
 <meta name="claude:search" content="An interactive design tool for 2D supersonic inlets. Set the flight Mach number, altitude and ramp angles, and see the shock waves, pressure recovery and captured air update on a schlieren-style drawing. Includes an optimiser, off-design flight, design comparison, a CFD results checker and a verification record. Also called an intake calculator or oblique shock calculator.">
+<meta property="og:title" content="Mostly Subsonic: shock design">
+<meta property="og:description" content="Shape a supersonic ramp inlet and watch its shocks, pressure recovery and captured air.">
+<meta property="og:image" content="https://shreyasshriyan.github.io/MostlySubsonic/docs/images/social.png">
+<meta property="og:url" content="https://shreyasshriyan.github.io/MostlySubsonic/shocks.html">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700&display=swap">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Gabarito:wght@500;600;700;800&display=swap">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231b74be'/%3E%3Cpath d='M5 21c9 0 10-10 22-10' fill='none' stroke='%23ff5a1f' stroke-width='8'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css?v=11">
 </head>
 <body>
-<header class="band"><h1>Mostly Subsonic</h1><nav aria-label="Pages"><a href="index.html">3D sizing</a><a href="shocks.html" aria-current="page">Shock design</a></nav><p class="soft" style="flex-basis:100%"><b class="tag1">Don't choke.</b> However fast you fly, the engine wants its air mostly subsonic. Shape a supersonic inlet and watch the shocks get it there.</p></header>
-<div id="view"><canvas id="cv" role="img" aria-label="Cross-section of the inlet with its shock waves"></canvas><div id="warn" role="status"></div></div>
-<div id="fly">
-  <div class="s"><label for="M">Design Mach number (1.5 to 8)</label><span class="u"><input type="number" id="Mn" aria-label="Design Mach number" min="1.5" max="8" step="0.05"></span><input type="range" id="M" min="1.5" max="8" step="0.05"></div>
-  <div class="s"><label for="mf">Flight Mach (up to the design value)</label><span class="u"><input type="number" id="mfn" aria-label="Flight Mach number" step="0.05"></span><input type="range" id="mf" min="0" max="1" step="0.001"></div>
-</div>
-
-<section class="band"><dl id="out"></dl></section>
-
-<section class="band fill"><div class="two">
-  <div>
-    <h2>Inlet type and flight condition</h2>
-    <div class="row" id="mode"><button data-mode="ramjet" id="m-ram">Ramjet inlet</button><button data-mode="scramjet" id="m-scr">Scramjet inlet</button></div>
-    <div class="s"><label for="h">Altitude (0 to 40 km)</label><span class="u"><input type="number" id="hn" aria-label="Altitude in kilometres" min="0" max="40" step="0.5">km</span><input type="range" id="h" min="0" max="40" step="0.5"></div>
-    <div class="s"><label for="H">Capture height (0.05 to 2 m)</label><span class="u"><input type="number" id="Hn" aria-label="Capture height in metres" min="0.05" max="2" step="0.05">m</span><input type="range" id="H" min="0.05" max="2" step="0.05"></div>
-    <p class="soft" id="air"></p>
-  </div>
-  <div>
-    <h2>Ramps</h2>
-    <div class="row"><button class="main" id="best"></button><button id="add">Add ramp</button><button id="del">Remove ramp</button><button id="undo">Undo</button></div>
-    <div id="ramps"></div>
-    <div class="row" style="margin:14px 0 0" id="pre"></div>
-    <div class="row" style="margin:0;padding-top:8px"><button class="main" id="to3d">See it in 3D and get CAD files</button></div>
-  </div>
-</div></section>
+<main id="desk" class="flat">
+  <div id="sky" aria-hidden="true"></div>
+  <header id="top"><a id="brand" href="index.html"><b>Mostly Subsonic</b><span>Don't choke.</span></a><nav aria-label="Pages"><a href="index.html">3D sizing</a><a href="shocks.html" aria-current="page">Shock design</a><a href="https://github.com/shreyasshriyan/MostlySubsonic" target="_blank" rel="noopener">GitHub</a></nav></header>
+  <canvas id="cv" role="img" aria-label="Cross-section of the inlet with its shock waves"></canvas>
+  <div id="warn" role="status"></div>
+  <div id="base"><dl id="out"></dl></div>
+  <form id="ask" onsubmit="return false">
+    <div class="scrolls">
+      <div class="seg wide" id="mode"><button type="button" data-mode="ramjet" id="m-ram">Ramjet</button><button type="button" data-mode="scramjet" id="m-scr">Scramjet</button></div>
+      <h2>Flight</h2>
+      <div class="s"><label for="M">Design Mach (1.5 to 8)</label><span class="in"><input type="number" id="Mn" min="1.5" max="8" step="0.05"><i></i></span><input type="range" id="M" min="1.5" max="8" step="0.05"></div>
+      <div class="s"><label for="mf">Flight Mach (up to the design value)</label><span class="in"><input type="number" id="mfn" step="0.05"><i></i></span><input type="range" id="mf" min="0" max="1" step="0.001"></div>
+      <div class="s"><label for="h">Altitude</label><span class="in"><input type="number" id="hn" min="0" max="40" step="0.5"><i>km</i></span><input type="range" id="h" min="0" max="40" step="0.5"></div>
+      <div class="s"><label for="H">Capture height</label><span class="in"><input type="number" id="Hn" min="0.05" max="2" step="0.05"><i>m</i></span><input type="range" id="H" min="0.05" max="2" step="0.05"></div>
+      <p id="air"></p>
+      <h2>Ramps</h2>
+      <div id="ramps"></div>
+      <div class="row"><button type="button" id="best"></button><button type="button" id="add">Add</button><button type="button" id="del">Remove</button><button type="button" id="undo" class="quiet">Undo</button></div>
+      <h2>Start from</h2><div class="row" id="pre"></div>
+    </div>
+    <div class="go"><button type="button" class="main" id="to3d">See it in 3D and get CAD files</button></div>
+  </form>
+</main>
 
 <section class="band"><div class="two">
-  <div><h2>Compare several designs</h2><p class="soft">Add the design above, change it, then add the next one, up to ten. Select a name to open that design again. They stay in this browser.</p><div class="row"><button class="main" id="keep">Add this design</button><button id="copy">Copy as CSV</button></div><div id="cmp"></div></div>
-  <div><h2>Check your own CFD result</h2><p class="soft">Enter mass-averaged ratios between the freestream and your exit plane. To rank several results, use <a href="https://shreyasshriyan.github.io/ParaInlet/" target="_blank" rel="noopener" style="color:var(--ink)">ParaInlet</a>.</p>
-    <div class="s" style="gap:10px 12px"><label for="c-m">Freestream Mach number</label><input type="number" id="c-m" step="0.1" min="1.1" value="3"><label for="c-p">Total pressure ratio, exit / freestream</label><input type="number" id="c-p" step="0.01" min="0.001" max="1" value="0.80"><label for="c-t">Static temperature ratio, exit / freestream</label><input type="number" id="c-t" step="0.1" min="1.01" value="2.5"></div>
-    <table style="margin-top:16px"><tbody id="co"></tbody></table></div>
-</div></section>
-
-<section class="band fill"><div class="two">
   <div><h2>What each shock costs</h2><div class="scroll"><table><thead><tr><th>After</th><th>Mach</th><th>p / p₀</th><th>Temp</th><th>Recovery</th></tr></thead><tbody id="st"></tbody></table></div></div>
-  <div><h2 id="ch">Below the design speed</h2><svg id="plot" role="img" aria-labelledby="ch"></svg><p class="soft" id="pn" style="margin-top:14px"></p></div>
+  <div><h2 id="ch">Below the design speed</h2><svg id="plot" role="img" aria-labelledby="ch"></svg><p id="pn"></p></div>
 </div></section>
 
-<section class="band"><h2>How it was verified</h2><p class="soft">Each requirement has a test, and this record is written by the test run itself.</p><ul id="req"></ul></section>
-
-<section class="band fill"><div class="two">
-  <div><h2>What it leaves out</h2><ul class="lim"><li>Boundary layers. Real recovery is lower, and bleed or separation is not predicted.</li><li>Losses in the duct behind the last shock drawn.</li><li>Real-gas effects. Air is treated as a perfect gas with γ = 1.4, which drifts above about 800 K.</li><li>Sidewalls, corners and anything three-dimensional.</li></ul></div>
-  <div><h2>Sources</h2><ul class="lim src"><li>NACA Report 1135, Equations, tables and charts for compressible flow, 1953. Shock tables used in the tests.</li><li>Oswatitsch, Pressure recovery for missiles with reaction propulsion at high supersonic speeds, 1944 (NACA TM 1140, 1947). The best ramps give shocks of equal strength.</li><li>Kantrowitz and Donaldson, Preliminary investigation of supersonic diffusers, NACA ACR L5D20, 1945. The starting limit.</li><li>MIL-E-5008B. The reference recovery.</li><li>US Standard Atmosphere, 1976. Outside air.</li></ul></div>
+<section class="band blue"><div class="two">
+  <div><h2>Compare several designs</h2><p>Add the design above, change it, then add the next one, up to ten. Select a name to open that design again. They stay in this browser.</p><div class="row"><button class="main" id="keep">Add this design</button><button id="copy">Copy as CSV</button></div><div id="cmp"></div></div>
+  <div><h2>Check your own CFD result</h2><p>Enter mass-averaged ratios between the freestream and your exit plane. To rank several results, use <a href="https://shreyasshriyan.github.io/ParaInlet/" target="_blank" rel="noopener">ParaInlet</a>.</p>
+    <div class="pairs"><label for="c-m">Freestream Mach number</label><input type="number" id="c-m" step="0.1" min="1.1" value="3"><label for="c-p">Total pressure ratio, exit / freestream</label><input type="number" id="c-p" step="0.01" min="0.001" max="1" value="0.80"><label for="c-t">Static temperature ratio, exit / freestream</label><input type="number" id="c-t" step="0.1" min="1.01" value="2.5"></div>
+    <table><tbody id="co"></tbody></table></div>
 </div></section>
-<footer class="band"><p class="soft" style="margin-bottom:0">Mostly Subsonic is by Shreyas Shriyan. <a href="https://github.com/shreyasshriyan/MostlySubsonic" target="_blank" rel="noopener" style="color:var(--ink)">Code and tests on GitHub</a>. To compare CFD or test results, use <a href="https://shreyasshriyan.github.io/ParaInlet/" target="_blank" rel="noopener" style="color:var(--ink)">ParaInlet</a>, a separate group project.</p></footer>
-<script src="js/physics.js"></script>
-<script src="js/record.js"></script>
-<script src="js/shocks.js"></script>
+
+<section class="band navy"><h2>How it was verified</h2><p>Each requirement has a test, and this record is written by the test run itself.</p><ul id="req"></ul></section>
+
+<section class="band"><div class="folds"><details open><summary>What it leaves out</summary><ul class="lim"><li>Boundary layers. Real recovery is lower, and bleed or separation is not predicted.</li><li>Losses in the duct behind the last shock drawn.</li><li>Real-gas effects. Air is treated as a perfect gas with γ = 1.4, which drifts above about 800 K.</li><li>Sidewalls, corners and anything three-dimensional.</li></ul></details><details><summary>Sources</summary><ul class="lim src"><li>NACA Report 1135, Equations, tables and charts for compressible flow, 1953. Shock tables used in the tests.</li><li>Oswatitsch, Pressure recovery for missiles with reaction propulsion at high supersonic speeds, 1944 (NACA TM 1140, 1947). The best ramps give shocks of equal strength.</li><li>Kantrowitz and Donaldson, Preliminary investigation of supersonic diffusers, NACA ACR L5D20, 1945. The starting limit.</li><li>MIL-E-5008B. The reference recovery.</li><li>US Standard Atmosphere, 1976. Outside air.</li></ul></details></div></section>
+<footer class="band"><p>Mostly Subsonic is by Shreyas Shriyan. <a href="https://github.com/shreyasshriyan/MostlySubsonic" target="_blank" rel="noopener">Code and tests on GitHub</a>. To compare CFD or test results, use <a href="https://shreyasshriyan.github.io/ParaInlet/" target="_blank" rel="noopener">ParaInlet</a>, a separate group project.</p></footer>
+<script src="js/physics.js?v=11"></script>
+<script src="js/record.js?v=11"></script>
+<script src="js/sky.js?v=11"></script>
+<script src="js/shocks.js?v=11"></script>
 </body>
 </html>

@@ -4,81 +4,102 @@
 <meta charset="utf-8">
 <title>Mostly Subsonic 3D sizing</title>
 <meta name="claude:search" content="Size an aircraft engine inlet from requirements. Enter flight Mach, altitude, engine airflow and the space available, and get a sized S-duct, straight, spike or ramp inlet with pressure recovery, checks, a 3D view you can turn and cut open, and STEP and STL files for CAD, CFD and 3D printing.">
+<meta property="og:title" content="Mostly Subsonic">
+<meta property="og:description" content="Size an aircraft engine inlet for any speed from standstill to Mach 8, see it in 3D and take it into CAD.">
+<meta property="og:image" content="https://shreyasshriyan.github.io/MostlySubsonic/docs/images/social.png">
+<meta property="og:url" content="https://shreyasshriyan.github.io/MostlySubsonic/">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700&display=swap">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Gabarito:wght@500;600;700;800&display=swap">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231b74be'/%3E%3Cpath d='M5 21c9 0 10-10 22-10' fill='none' stroke='%23ff5a1f' stroke-width='8'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css?v=11">
 </head>
 <body>
-<header class="band"><h1>Mostly Subsonic</h1><nav aria-label="Pages"><a href="index.html" aria-current="page">3D sizing</a><a href="shocks.html">Shock design</a></nav><p class="soft" style="flex-basis:100%"><b class="tag1">Don't choke.</b> Say what the engine needs and get an inlet in 3D, ready for CAD.</p></header>
-
-<section id="desk">
-  <div id="stage">
-    <canvas id="cv" tabindex="0" role="img" aria-label="3D view of the inlet. Drag or use the arrow keys to turn it."></canvas>
-    <div id="types" role="group" aria-label="Inlet type"></div>
-    <p id="read"></p>
-    <div id="warn" role="status"></div>
-    <p id="no3d" hidden>This browser can't show 3D. Sizes and CAD files still work.</p>
-    <div id="lg"><span id="lo"></span><i></i><span id="hi"></span></div>
-    <div id="tools"><div id="views" role="group" aria-label="View"><button data-v="cut" id="v-cut" aria-pressed="true">Cut open</button><button data-v="whole" id="v-whole" aria-pressed="false">Whole</button><button data-v="air" id="v-air" aria-pressed="false">Air only</button></div><div><button id="zout" aria-label="Zoom out">−</button><button id="zin" aria-label="Zoom in">+</button><button id="home">Reset view</button></div></div>
+<main id="desk">
+  <div id="sky" aria-hidden="true"></div>
+  <header id="top"><a id="brand" href="index.html"><b>Mostly Subsonic</b><span>Don't choke.</span></a><nav aria-label="Pages"><a href="index.html" aria-current="page">3D sizing</a><a href="shocks.html">Shock design</a><a href="https://github.com/shreyasshriyan/MostlySubsonic" target="_blank" rel="noopener">GitHub</a></nav></header>
+  <canvas id="cv" tabindex="0" role="img" aria-label="3D view of the inlet. Drag or use the arrow keys to turn it."></canvas>
+  <div id="types" role="group" aria-label="Inlet type"></div>
+  <div id="warn" role="status"></div>
+  <p id="no3d" hidden>This browser can't show 3D. Sizes and CAD files still work.</p>
+  <div id="base">
+  <div id="tools"><div class="seg" id="views" role="group" aria-label="View"><button data-v="cut" id="v-cut" aria-pressed="true">Cut open</button><button data-v="whole" id="v-whole" aria-pressed="false">Whole</button><button data-v="air" id="v-air" aria-pressed="false">Air only</button></div><div id="lg"><span id="lg0"></span><i></i><span id="lg1"></span></div><div class="seg"><button id="zout" aria-label="Zoom out">−</button><button id="zin" aria-label="Zoom in">+</button><button id="home">Reset</button></div></div>
+  <dl id="out"></dl>
   </div>
   <form id="ask" onsubmit="return false">
-    <div class="row"><select id="ex" aria-label="Open an example"></select><button type="button" id="undo">Undo</button></div>
-    <h2>What the engine needs</h2><div class="grid" id="needs"></div>
-    <div id="space-w"><h2 id="space-h">Space in the aircraft</h2><div class="grid" id="space"></div></div>
-    <div id="ramp-w"><div class="row" id="modes" role="group" aria-label="Ramp inlet kind"><button type="button" data-m="ramjet" id="k-ram">Subsonic after it</button><button type="button" data-m="scramjet" id="k-scr">Stays supersonic</button></div><div class="row count"><button type="button" id="less" aria-label="One ramp fewer">−</button><b id="nr"></b><button type="button" id="more" aria-label="One ramp more">+</button></div><div id="own" hidden><p class="soft">Using your own ramp angles.</p><button type="button" id="best">Use the best angles</button></div></div>
-    <div id="choices-w"><h2>Your choices</h2><div class="grid" id="choices"></div><div class="row" id="kinds" role="group" aria-label="Bend shape"><button type="button" data-k="arcs" id="k-arcs">Two arcs</button><button type="button" data-k="cosine" id="k-cos">Cosine</button></div></div>
+    <div class="scrolls">
+      <div class="row"><select id="ex" aria-label="Open an example"></select><button type="button" id="undo" class="quiet">Undo</button></div>
+      <h2>What the engine needs</h2><div class="grid" id="needs"></div>
+      <div id="space-w"><h2 id="space-h">Space in the aircraft</h2><div class="grid" id="space"></div></div>
+      <div id="ramp-w"><div class="seg wide" id="modes" role="group" aria-label="Ramp inlet kind"><button type="button" data-m="ramjet" id="k-ram">Subsonic after it</button><button type="button" data-m="scramjet" id="k-scr">Stays supersonic</button></div><div class="count"><button type="button" id="less" aria-label="One ramp fewer">−</button><b id="nr"></b><button type="button" id="more" aria-label="One ramp more">+</button></div><div id="own" hidden><p>Using your own ramp angles.</p><button type="button" id="best" class="quiet">Use the best angles</button></div></div>
+      <div id="choices-w"><h2>Duct</h2><div class="grid" id="choices"></div><div class="seg wide" id="kinds" role="group" aria-label="Bend shape"><button type="button" data-k="arcs" id="k-arcs">Two arcs</button><button type="button" data-k="cosine" id="k-cos">Cosine bend</button></div></div>
+    </div>
+    <div class="go"><button type="button" class="main" id="cad">Get CAD files</button><button type="button" id="link" class="quiet">Copy link</button></div>
   </form>
-</section>
+</main>
 
-<section class="band"><dl id="out"></dl></section>
+<dialog id="files" aria-labelledby="fh"><form method="dialog"><h2 id="fh">Get CAD files</h2><button class="quiet" id="shut" aria-label="Close">Close</button></form>
+  <p>All in millimetres. STEP opens as a smooth solid in SolidWorks, CATIA, Fusion or Onshape. STL is for 3D printing.</p>
+  <table class="get"><tbody>
+    <tr><td><b>Inlet</b>The solid part</td><td><button class="main" id="st-solid">STEP</button><button id="stl-solid">STL</button></td></tr>
+    <tr><td><b>Air volume</b>The inside, ready to mesh for CFD</td><td><button class="main" id="st-air">STEP</button><button id="stl-air">STL</button></td></tr>
+    <tr><td><b>Side view</b>The middle cross-section</td><td><button id="dxf">DXF</button><button id="csv">CSV</button></td></tr>
+    <tr><td><b>Lip</b>Inside and outside curves</td><td><button id="lip-dxf">DXF</button><button id="lip-csv">CSV</button><button id="lip-xyz">XYZ</button></td></tr></tbody></table>
+  <p>XYZ is a plain list of points for SolidWorks' <i>Curve Through XYZ Points</i>.</p>
+</dialog>
+<p id="note" role="status"></p>
 
-<section class="band fill"><div class="two">
-  <div><h2>Does it work?</h2><ul id="checks" aria-live="polite"></ul><h2 style="margin-top:32px">Sizes</h2><table><tbody id="sizes"></tbody></table></div>
-  <div><h2>Take it into CAD</h2>
-    <p class="soft">STEP opens as a smooth solid in SolidWorks, CATIA, Fusion or Onshape. STL is for 3D printing. The air volume is the inside, ready to mesh for CFD. All in millimetres.</p>
-    <div id="wallbox"></div>
-    <table class="get"><tbody><tr><td>Inlet</td><td><button class="main" id="st-solid">STEP</button><button id="stl-solid">STL</button></td></tr><tr><td>Air volume</td><td><button class="main" id="st-air">STEP</button><button id="stl-air">STL</button></td></tr></tbody></table>
-    <div class="row" style="margin-top:18px"><button id="csv">Sections as CSV</button><button id="link">Copy link</button><button id="deep">Open in Shock design</button></div>
-    <p id="note" role="status"></p></div>
+<section class="band"><div class="two">
+  <div><h2>Does it work?</h2><ul id="checks" aria-live="polite"></ul></div>
+  <div><h2>Sizes</h2><table><tbody id="sizes"></tbody></table><button id="deep">Open in Shock design</button></div>
+</div></section>
+
+<section class="band blue" id="lipband"><div class="two">
+  <div><h2>The lip</h2><p id="lipsay"></p><div class="grid" id="lipbox"></div><table><tbody id="lipt"></tbody></table><div class="row"><button id="lip-csv2">Lip coordinates, CSV</button><button id="lip-dxf2">DXF</button><button id="lip-xyz2">XYZ</button></div></div>
+  <figure><svg id="lipd" role="img" aria-label="The lip in cross-section, drawn to scale"></svg><figcaption id="lipc"></figcaption></figure>
 </div></section>
 
 <section class="band"><div class="two">
-  <div><h2 id="mh">Which inlet suits this speed?</h2><svg id="pt" role="img" aria-labelledby="mh"></svg><p class="soft" style="margin-top:14px">At Mach 4, from the top: 3 ramps, 2 ramps, spike, straight. Shock losses only, each type at its best angles for every Mach number.</p></div>
-  <div><h2 id="th"></h2><svg id="pd" role="img" aria-labelledby="th"></svg><p class="soft" id="tn" style="margin-top:14px"></p><button id="meet"></button></div>
+  <div><h2 id="mh">Which inlet suits this speed?</h2><svg id="pt" role="img" aria-labelledby="mh"></svg><p>At Mach 4, from the top: 3 ramps, 2 ramps, spike, straight. Shock losses only, each type at its best angles for every Mach number.</p></div>
+  <div><h2 id="th"></h2><svg id="pd" role="img" aria-labelledby="th"></svg><p id="tn"></p><button id="meet"></button></div>
 </div></section>
 
-<section class="band fill"><h2>Checked against real ducts</h2><p class="soft">Total pressure recovery at the engine face. Both ducts were tested at about Mach 0.6 in the throat.</p>
-  <div class="scroll"><table><thead><tr><th>Duct</th><th>Measured</th><th>This page</th><th>Predicted from the other duct</th><th>Without bend losses</th></tr></thead><tbody id="tests"></tbody></table></div>
-  <p style="margin-top:18px">The bend loss has one number fitted to these two ducts, so “This page” is close by design. The fairer test is the next column, where each duct is predicted using only the other. Ignoring bend losses misses most of the loss.</p></section>
+<section class="band navy"><h2>Checked against real ducts</h2><p>Pressure recovery at the engine face, at about Mach 0.6 in the throat. Each duct is predicted using bend data from the other one only, so neither prediction has seen its own answer.</p><div id="tests"></div></section>
 
-<section class="band"><div class="two">
-  <div><h2>How it is worked out</h2><ul class="lim">
+<section class="band"><div class="folds">
+  <details open><summary>How it is worked out</summary><ul class="lim">
     <li><b>Throat.</b> Compressible mass flow at the throat Mach number you choose, with the outside air from the 1976 standard atmosphere.</li>
     <li><b>Wall friction.</b> Followed along the duct with the local Mach number, using Haaland's friction factor and Sutherland's viscosity.</li>
     <li><b>Bends.</b> Turning the flow makes it swirl. Swirl speed grows with the turning angle, so its energy grows with the angle squared. All of it counts as lost.</li>
     <li><b>Spike.</b> The Taylor–Maccoll equation gives the flow over the cone. A normal shock at the lip follows, averaged over the air that enters.</li>
     <li><b>Ramps.</b> The same shock solver as the Shock design page, at its best angles.</li>
-    <li><b>Lip.</b> A 2:1 ellipse between the lip and the throat on ducts.</li></ul>
-    <h2 style="margin-top:28px">What it leaves out</h2><ul class="lim"><li>Distortion at the engine face. The NASA and RAE ducts measured DC60 of 0.42 and 0.31, which is high, so check it with CFD.</li><li>Drag, boundary layer bleed, struts and structure.</li><li>Friction in spike and ramp inlets, so their real recovery is lower.</li><li>Flight at an angle, and speeds other than the design one.</li></ul></div>
-  <div><h2>Sources</h2><ul class="lim src">
+    <li><b>Lip.</b> A quarter ellipse on each side of the foremost edge. The sharp-lip loss comes from a momentum balance on the captured air (NACA Report 1193).</li></ul></details>
+  <details><summary>What it leaves out</summary><ul class="lim"><li>Distortion at the engine face. The NASA and RAE ducts measured DC60 of 0.42 and 0.31, which is high, so check it with CFD.</li><li>The loss of a rounded lip. The sharp-lip figure is the worst case, and a good lip avoids most of it.</li><li>Drag, boundary layer bleed, struts and structure.</li><li>Friction in spike and ramp inlets, so their real recovery is lower.</li><li>Flight at an angle, and speeds other than the design one.</li></ul></details>
+  <details><summary>Sources</summary><ul class="lim src">
     <li>Wellborn, Reichert and Okiishi, <a href="https://ntrs.nasa.gov/citations/19930002889" target="_blank" rel="noopener">An experimental investigation of the flow in a diffusing S-duct</a>, NASA TM 105809, 1992. Shape of the NASA duct.</li>
     <li>Reichert and Wendt, <a href="https://ntrs.nasa.gov/citations/19930010779" target="_blank" rel="noopener">S-duct flow control using arrays of low-profile vortex generators</a>, NASA, 1993. Measured recovery of 96.71% and DC60 for the plain duct.</li>
     <li><a href="https://www.researchgate.net/publication/353432853" target="_blank" rel="noopener">CFD validation and flow control of RAE-M2129 S-duct diffuser</a>, Aerospace, 2021. M2129 shape and the measured recovery of 97.44%.</li>
     <li>Anderson and others, <a href="https://ntrs.nasa.gov/citations/20040040176" target="_blank" rel="noopener">NASA study of the redesigned M2129 inlet</a>, 2004. Supersonic flow above throat Mach 0.70.</li>
+    <li>Fradenburgh and Wyatt, <a href="https://ntrs.nasa.gov/citations/19930090984" target="_blank" rel="noopener">Theoretical performance characteristics of sharp-lip inlets at subsonic speeds</a>, NACA Report 1193, 1954.</li>
+    <li>Boeing, <a href="https://ntrs.nasa.gov/citations/19740009642" target="_blank" rel="noopener">727 airplane center duct inlet tests</a>, NASA CR-131534. Lip areas of 1.30 to 1.35 for standing still and crosswind.</li>
+    <li>NASA, <a href="https://ntrs.nasa.gov/citations/19760010057" target="_blank" rel="noopener">TM X-3332</a>, 1976. Tested lips with an area ratio of 1.30 and 2:1 ellipses.</li>
     <li>Taylor and Maccoll, The air pressure on a cone moving at high speeds, Proc. Royal Society A 139, 1933.</li>
     <li>NASA Glenn, <a href="https://www.grc.nasa.gov/www/wind/valid/cone10/cone10.html" target="_blank" rel="noopener">Supersonic flow over a cone</a>. Used to test the spike solver.</li>
     <li>Haaland, Simple and explicit formulas for the friction factor in turbulent pipe flow, J. Fluids Engineering 105, 1983.</li>
     <li>Squire and Winter, The secondary flow in a cascade of airfoils in a nonuniform stream, J. Aeronautical Sciences 18, 1951.</li>
     <li>Oswatitsch, NACA TM 1140, 1947. Best ramp angles.</li>
-    <li>Seddon and Goldsmith, Intake Aerodynamics. General reference.</li></ul></div>
+    <li>Seddon and Goldsmith, Intake Aerodynamics. General reference.</li></ul></details>
 </div></section>
-<footer class="band"><p class="soft" style="margin-bottom:0">Mostly Subsonic is by Shreyas Shriyan. <a href="https://github.com/shreyasshriyan/MostlySubsonic" target="_blank" rel="noopener" style="color:var(--ink)">Code and tests on GitHub</a>. To compare CFD or test results, use <a href="https://shreyasshriyan.github.io/ParaInlet/" target="_blank" rel="noopener" style="color:var(--ink)">ParaInlet</a>, a separate group project.</p></footer>
-<script src="js/physics.js"></script>
-<script src="js/duct.js"></script>
-<script src="js/cone.js"></script>
-<script src="js/sizer.js"></script>
-<script src="js/solid.js"></script>
-<script src="js/viewer.js"></script>
-<script src="js/sizing.js"></script>
+<footer class="band"><p>Mostly Subsonic is by Shreyas Shriyan. <a href="https://github.com/shreyasshriyan/MostlySubsonic" target="_blank" rel="noopener">Code and tests on GitHub</a>. To compare CFD or test results, use <a href="https://shreyasshriyan.github.io/ParaInlet/" target="_blank" rel="noopener">ParaInlet</a>, a separate group project.</p></footer>
+<script src="js/physics.js?v=11"></script>
+<script src="js/duct.js?v=11"></script>
+<script src="js/cone.js?v=11"></script>
+<script src="js/sizer.js?v=11"></script>
+<script src="js/solid.js?v=11"></script>
+<script src="js/profile.js?v=11"></script>
+<script src="js/viewer.js?v=11"></script>
+<script src="js/sky.js?v=11"></script>
+<script src="js/sizing.js?v=11"></script>
 </body>
 </html>

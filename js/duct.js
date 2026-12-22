@@ -41,9 +41,11 @@ const Duct = (() => {
     const A = PI * D * D / 4;
     try { return subsonicMach(mdot * sqrt(R * Tt) / (A * pt)); } catch { throw new Choked(`This throat passes ${+(flow(1) * A * pt / sqrt(R * Tt)).toPrecision(3)} kg/s at most`); }
   }
+  /* Recovery just inside a perfectly sharp lip, from a momentum balance (NACA Report 1193). */
+  const sharpLip = (M0, M1, g = 1.4) => { if (M1 <= M0) return 1; const t = P.ttT(M1, g) / P.ttT(M0, g); return Math.min(1, t ** (g / (g - 1)) / (1 + g * M1 * M1 - g * M0 * M1 * sqrt(t))); };
   const TESTS = [
     { name: 'NASA S-duct', recovery: .9671, dc60: .4155, args: { throatMach: .6, D: .2042, length: 5, offset: 1.3397, ar: (12.57 / 10.21) ** 2, pt: 111300, Tt: 296, kind: 'arcs' } },
     { name: 'RAE M2129', recovery: .9744, dc60: .313, args: { throatMach: .588, D: .1288, length: 457.2 / 128.8, offset: 137.16 / 128.8, ar: (152.4 / 128.8) ** 2, pt: 105139.5, Tt: 293.7, kind: 'cosine' } }];
-  return { Choked, flow, ptP, subsonicMach, viscosity, friction, shape, bendRadius, analyse, throatFor, machFor, TESTS, BEND, R };
+  return { Choked, flow, ptP, subsonicMach, viscosity, friction, shape, bendRadius, analyse, throatFor, machFor, sharpLip, TESTS, BEND, R };
 })();
 if (typeof module !== 'undefined') module.exports = Duct;

@@ -21,8 +21,7 @@
   }
 
   // ---------- drawing ----------
-  const cv = $('cv'), ctx = cv.getContext('2d'); let box = null, tick = 0;
-  const grain = (() => { const c = document.createElement('canvas'); c.width = c.height = 160; const x = c.getContext('2d'), d = x.createImageData(160, 160); for (let i = 0; i < d.data.length; i += 4) { d.data[i] = d.data[i + 1] = d.data[i + 2] = Math.random() * 255; d.data[i + 3] = 13; } x.putImageData(d, 0, 0); return c; })();
+  const sky = Sky($('sky')), cv = $('cv'), ctx = cv.getContext('2d'); let box = null, tick = 0;
 
   function shape() {
     const g = D.geometry, a = sum(S.ramps), t = g.throat, L = g.lip, F = g.shoulder;
@@ -34,15 +33,13 @@
     const W = cv.clientWidth, Hh = cv.clientHeight, dpr = Math.min(devicePixelRatio || 1, 2);
     if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(Hh * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(Hh * dpr); }
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    const css = getComputedStyle(document.body), dark = css.colorScheme.includes('dark') && !css.colorScheme.includes('light') || matchMedia('(prefers-color-scheme:dark)').matches && document.documentElement.dataset.theme !== 'light';
-    const lv = dark ? 118 : 184, grey = v => `rgb(${v},${v + 2},${v + 3})`, hot = dark ? '#ff5a6e' : '#c8102e';
-    const bg = ctx.createRadialGradient(W * .45, Hh * .45, 0, W * .45, Hh * .45, W * .7); bg.addColorStop(0, grey(lv + 22)); bg.addColorStop(1, grey(lv - 26)); ctx.fillStyle = bg; ctx.fillRect(0, 0, W, Hh);
-    if (!D || !now) { ctx.fillStyle = ctx.createPattern(grain, 'repeat'); ctx.fillRect(0, 0, W, Hh); box = null; return; }
-    const g = D.geometry, B = shape(), x0 = -.22 * Math.max(1, g.lip[0] / 2), y1 = Math.max(1.28, B.top[1][1] + .1), y0 = -.24, sc = Math.min(W / (B.x - x0), Hh / (y1 - y0));
-    const ox = (W - (B.x - x0) * sc) * .55 - x0 * sc, oy = (Hh + (y1 + y0) * sc) / 2, X = p => ox + p[0] * sc, Y = p => oy - p[1] * sc;
+    ctx.clearRect(0, 0, W, Hh); if (!D || !now) { box = null; return; }
+    const g = D.geometry, B = shape(), x0 = -.22 * Math.max(1, g.lip[0] / 2), y1 = Math.max(1.28, B.top[1][1] + .1), y0 = -.24, wide = innerWidth > 940, aw = wide ? W - 412 : W, ay = wide ? 92 : 8, ah = wide ? Hh - ay - 178 : Hh - 16, sc = Math.min(aw / (B.x - x0), ah / (y1 - y0)); // the picture fills the screen, the inlet stays clear of the panels
+    const ox = (aw - (B.x - x0) * sc) * .55 - x0 * sc, oy = ay + (ah + (y1 + y0) * sc) / 2, X = p => ox + p[0] * sc, Y = p => oy - p[1] * sc;
     const poly = (pts, f) => { ctx.beginPath(); pts.forEach((p, i) => i ? ctx.lineTo(X(p), Y(p)) : ctx.moveTo(X(p), Y(p))); ctx.closePath(); ctx.fillStyle = f; ctx.fill(); };
     const n = S.ramps.length, st = now.stations, path = now.path, C = [...g.corners, g.shoulder];
-    const shade = i => grey(Math.max(24, Math.round(lv + 6 - 17 * Math.log2(st[i].p))));
+    const slow = st.at(-1).M, stop = [[255, 240, 214], [255, 122, 31], [107, 26, 5]];
+    const shade = i => { const u = Math.max(0, Math.min(1, (st[i].M - slow) / (now.M - slow))) * 2, a = Math.min(1, Math.floor(u)), c = stop[a].map((v, j) => Math.round(v + (stop[a + 1][j] - v) * (u - a))); return `rgb(${c})`; };
     for (let i = 1; i <= n; i++) poly([C[i - 1], C[i], path[n], ...(i < n ? [path[i]] : []), path[i - 1]], shade(i));
     // duct
     const bez = (q, back) => back ? ctx.bezierCurveTo(X(q[2]), Y(q[2]), X(q[1]), Y(q[1]), X(q[0]), Y(q[0])) : ctx.bezierCurveTo(X(q[1]), Y(q[1]), X(q[2]), Y(q[2]), X(q[3]), Y(q[3]));
@@ -51,7 +48,7 @@
     let foot = g.shoulder;
     if (S.mode === 'scramjet') { const d = (st[n].angle - st[n + 1].beta) * Math.PI / 180, L = g.lip, far = L[0] + (g.shoulder[1] - 1) / Math.tan(d); if (far >= g.shoulder[0]) foot = [Math.min(far, B.x), 1 + (Math.min(far, B.x) - L[0]) * Math.tan(d)]; else { const c = C[n - 1], m = Math.tan(st[n].angle * Math.PI / 180), xx = (1 - L[0] * Math.tan(d) - c[1] + c[0] * m) / (m - Math.tan(d)); foot = [xx, c[1] + (xx - c[0]) * m]; } if (foot[0] < g.shoulder[0]) poly([g.shoulder, foot, g.lip], shade(n + 1)); else poly([g.shoulder, foot, g.lip], shade(n)); }
     // tracers
-    ctx.save(); ctx.lineWidth = 1.6; ctx.strokeStyle = hot; ctx.lineCap = 'round';
+    ctx.save(); ctx.lineWidth = 1.6; ctx.strokeStyle = '#fff'; ctx.lineCap = 'round';
     const lines = Math.max(3, Math.min(7, Math.floor(sc / 34)));
     for (let k = 0; k < lines; k++) {
       const s = (k + .5) / lines, pts = [[-ox / sc, path[0][1] * s]];
@@ -60,31 +57,29 @@
       const m = Math.tan(a), sx = S.mode === 'ramjet' ? g.shoulder : foot, dx = g.lip[0] - sx[0], dy = g.lip[1] - sx[1], u = (p[1] + (sx[0] - p[0]) * m - sx[1]) / (dy - dx * m); p = [sx[0] + dx * u, sx[1] + dy * u]; pts.push(p);
       ctx.beginPath(); pts.forEach((q, i) => i ? ctx.lineTo(X(q), Y(q)) : ctx.moveTo(X(q), Y(q)));
       if (S.mode === 'ramjet') { const mix = i => [B.floor[i][0] + (B.ceil[i][0] - B.floor[i][0]) * u, B.floor[i][1] + (B.ceil[i][1] - B.floor[i][1]) * u]; const q = [0, 1, 2, 3].map(mix); bez(q); ctx.lineTo(W, Y(q[3])); } else ctx.lineTo(W, Y(p));
-      ctx.setLineDash([16, 30]); ctx.lineDashOffset = -tick - k * 13; ctx.stroke();
+      ctx.setLineDash([16, 30]); ctx.lineDashOffset = -tick - k * 13; ctx.lineWidth = 4.4; ctx.strokeStyle = 'rgba(12,28,51,.32)'; ctx.stroke(); ctx.lineWidth = 2; ctx.strokeStyle = '#fff'; ctx.stroke();
     }
     ctx.restore();
-    // shocks: dark line with a bright edge, as a knife edge renders them
+    // shocks
     const shock = (a, b, fade) => { const d = Math.hypot(X(b) - X(a), Y(b) - Y(a)) || 1, nx = -(Y(b) - Y(a)) / d, ny = (X(b) - X(a)) / d; const e = fade ? [b[0] + (b[0] - a[0]) * .1, b[1] + (b[1] - a[1]) * .1] : b;
-      for (const [w, o, col] of [[7, 0, 'rgba(0,0,0,.12)'], [2.4, 0, '#0b0c0d'], [1.4, 2.1, 'rgba(255,255,255,.8)']]) { ctx.beginPath(); ctx.moveTo(X(a) + nx * o, Y(a) + ny * o); ctx.lineTo(X(e) + nx * o, Y(e) + ny * o); ctx.lineWidth = w; ctx.strokeStyle = col; ctx.stroke(); } };
+      for (const [w, o, col] of [[7, 0, 'rgba(12,28,51,.22)'], [3, 0, '#fff']]) { ctx.beginPath(); ctx.moveTo(X(a) + nx * o, Y(a) + ny * o); ctx.lineTo(X(e) + nx * o, Y(e) + ny * o); ctx.lineWidth = w; ctx.strokeStyle = col; ctx.stroke(); } };
     for (let i = 1; i <= n; i++) shock(C[i - 1], path[i - 1], path[0][1] < .999);
     shock(foot, g.lip);
-    // metal, black as in a real schlieren image
-    ctx.fillStyle = '#08090a'; ctx.beginPath(); C.forEach((p, i) => i ? ctx.lineTo(X(p), Y(p)) : ctx.moveTo(X(p), Y(p))); bez(B.floor); ctx.lineTo(W, Y(B.floor[3])); ctx.lineTo(W, Hh); ctx.lineTo(X([Math.max(.5, g.lip[0] * .55), 0]), Hh); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#0c1c33'; ctx.beginPath(); C.forEach((p, i) => i ? ctx.lineTo(X(p), Y(p)) : ctx.moveTo(X(p), Y(p))); bez(B.floor); ctx.lineTo(W, Y(B.floor[3])); ctx.lineTo(W, Hh); ctx.lineTo(X([Math.max(.5, g.lip[0] * .55), 0]), Hh); ctx.closePath(); ctx.fill();
     ctx.beginPath(); ctx.moveTo(X(B.ceil[0]), Y(B.ceil[0])); bez(B.ceil); ctx.lineTo(W, Y(B.ceil[3])); ctx.lineTo(W, Y(B.top[1])); ctx.lineTo(X(B.top[1]), Y(B.top[1])); ctx.quadraticCurveTo(X(B.top[0]), Y(B.top[0]), X(g.lip), Y(g.lip)); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = ctx.createPattern(grain, 'repeat'); ctx.fillRect(0, 0, W, Hh);
     // labels
-    ctx.font = '600 15px Archivo, Arial, sans-serif'; ctx.textBaseline = 'middle';
-    const tag = (t, x, y, al, col = '#0b0c0d') => { ctx.textAlign = al; ctx.fillStyle = col; ctx.fillText(t, x, y); };
-    tag('Mach ' + now.M.toFixed(2), 16, 24, 'left');
+    ctx.font = '600 15px Figtree, Arial, sans-serif'; ctx.textBaseline = 'middle';
+    const tag = (t, x, y, al, col = '#fff') => { ctx.textAlign = al; ctx.fillStyle = col; ctx.fillText(t, x, y); };
+    tag('Mach ' + now.M.toFixed(2), 24, Y([0, 1]) - 26, 'left');
     const e = st[n + 1], ym = (Y(B.floor[3]) + Y(B.ceil[3])) / 2;
-    if (Y(B.floor[3]) - Y(B.ceil[3]) > 24) tag('Mach ' + e.M.toFixed(2), W - 16, ym, 'right', '#fff');
+    if (Y(B.floor[3]) - Y(B.ceil[3]) > 24) wide ? tag('Mach ' + e.M.toFixed(2), aw - 16, ym, 'right', '#0c1c33') : tag('Mach ' + e.M.toFixed(2), aw - 12, Y(B.floor[3]) + 24, 'right');
     let prev = -99;
     for (let i = 1; i <= n; i++) { const mx = X([(C[i - 1][0] + C[i][0]) / 2, 0]), my = Y([0, (C[i - 1][1] + C[i][1]) / 2]) + 22; const f = st[i].M.toFixed(2); if (mx - prev > 46 && X(C[i]) - X(C[i - 1]) > 40 && mx > X([Math.max(.5, g.lip[0] * .55) * .75, 0])) { tag(f, mx, my, 'center', '#fff'); prev = mx; } }
     box = 1;
   }
 
   // ---------- panels ----------
-  function slider(i, v) { return `<div class="s"><label for="r${i}">Ramp ${i + 1} turns the flow</label><span class="u"><input type="number" id="r${i}n" data-r="${i}" aria-label="Ramp ${i + 1} angle in degrees" min="0.5" max="35" step="0.1" value="${v}">°</span><input type="range" id="r${i}" data-r="${i}" min="0.5" max="35" step="0.1" value="${v}"></div>`; }
+  function slider(i, v) { return `<div class="s"><label for="r${i}">Ramp ${i + 1}</label><span class="in"><input type="number" id="r${i}n" data-r="${i}" aria-label="Ramp ${i + 1} angle in degrees" min="0.5" max="35" step="0.1" value="${v}"><i>°</i></span><input type="range" id="r${i}" data-r="${i}" min="0.5" max="35" step="0.1" value="${v}"></div>`; }
   // Fill a number box, but never while someone is typing in it
   const show = (id, v) => { if (document.activeElement !== $(id)) $(id).value = v; };
   function render(keepSliders) {
@@ -95,7 +90,7 @@
     for (const k of ['M', 'h', 'H']) { $(k).value = S[k]; show(k + 'n', S[k]); }
     const at = P.atmosphere(S.h * 1000), V = S.M * at.a, q = .5 * at.rho * V * V;
     $('air').textContent = `Outside: ${(at.p / 1000).toFixed(2)} kPa, ${at.T.toFixed(0)} K. Speed ${Math.round(V)} m/s, dynamic pressure ${(q / 1000).toFixed(0)} kPa.`;
-    $('best').textContent = S.mode === 'ramjet' ? 'Find best angles' : 'Even out the shocks'; $('best').disabled = false;
+    $('best').textContent = S.mode === 'ramjet' ? 'Best angles' : 'Even shocks'; $('best').disabled = false;
     $('add').disabled = S.ramps.length > 4; $('del').disabled = S.ramps.length < 2; $('undo').disabled = !hist.length; $('keep').disabled = !D || kept.length > 9;
     if (keepSliders) S.ramps.forEach((v, i) => { $('r' + i).value = v; show(`r${i}n`, v); }); else $('ramps').innerHTML = S.ramps.map((v, i) => slider(i, v)).join('');
     const dash = '–', o = D || {}, r = now?.recovery, mil = now && P.mil(now.M), Tt = at.T * (now?.stations.at(-1).T || 0), mdot = now && at.rho * now.M * at.a * S.H * now.capture;
@@ -107,7 +102,8 @@
       S.mode === 'ramjet' ? ['Contraction', D ? o.contraction.toFixed(2) : dash, 'Capture area over throat area'] : ['Internal contraction', D ? o.internal.toFixed(2) : dash, D ? (o.internal <= o.kantrowitz ? `Starts by itself (limit ${o.kantrowitz.toFixed(2)})` : `Needs help to start (limit ${o.kantrowitz.toFixed(2)})`) : '']];
     $('out').innerHTML = cells.map(c => `<div><dt>${c[0]}</dt><dd class="n">${c[1]}</dd><dd>${c[2]}</dd></div>`).join('');
     $('st').innerHTML = now ? now.stations.map(s => `<tr><td>${s.name}</td><td>${s.M.toFixed(2)}</td><td>${s.p.toFixed(2)}</td><td>${Math.round(s.T * at.T)} K</td><td>${pc(s.pt)}</td></tr>`).join('') : '<tr><td colspan="5">Reduce the ramp angles or raise the Mach number.</td></tr>';
-    plot(); compare(); draw();
+    for (const e of document.querySelectorAll('input[type=range]')) e.style.setProperty('--p', (e.value - e.min) / (e.max - e.min) * 100 + '%');
+    sky(S.h, now ? now.M : S.M); plot(); compare(); draw();
     try { localStorage[KEY] = JSON.stringify({ S, kept }); } catch { /* storage is optional */ }
   }
   function plot() {
@@ -173,9 +169,7 @@
 
   $('req').innerHTML = RECORD.map(r => `<li><span class="tag${r.passed ? '' : ' no'}">${r.passed ? 'Verified' : 'Failed'}</span><b>${r.id}</b> ${esc(r.text)}<span>${r.evidence.map(esc).join('. ')}.</span></li>`).join('');
   check(); render();
-  const ro = new ResizeObserver(() => { draw(); plot(); }); ro.observe($('view'));
+  const ro = new ResizeObserver(() => { draw(); plot(); }); ro.observe($('cv'));
   document.fonts?.ready.then(draw);
-  const mo = new MutationObserver(draw); mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
-  matchMedia('(prefers-color-scheme:dark)').addEventListener('change', draw);
   if (!matchMedia('(prefers-reduced-motion:reduce)').matches) { let seen = true; const io = new IntersectionObserver(e => seen = e[0].isIntersecting); io.observe(cv); let t0 = 0; const loop = t => { if (seen && t - t0 > 32) { tick += 2.2; t0 = t; if (box) draw(); } requestAnimationFrame(loop); }; requestAnimationFrame(loop); }
 }

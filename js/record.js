@@ -130,8 +130,26 @@ const RECORD = [
   "text": "CAD files shall open in an independent CAD kernel as closed, valid solids whose volume matches the model to within 0.5%.",
   "passed": true,
   "evidence": [
-   "23 STEP files opened in OpenCASCADE: all valid, volumes within 0.30%",
-   "23 STL files: all closed"
+   "33 STEP files opened in OpenCASCADE: all valid, volumes within 0.48%",
+   "33 STL files: all closed"
+  ]
+ },
+ {
+  "id": "IN-17",
+  "text": "The sharp-lip loss shall match NACA Report 1193, including its 79% recovery for a choked inlet standing still.",
+  "passed": true,
+  "evidence": [
+   "Choked and standing still: 78.9%, report 79%",
+   "Momentum balances at 55 speed pairs: largest error 5e-16"
+  ]
+ },
+ {
+  "id": "IN-18",
+  "text": "Lip and side-view coordinates shall describe the same shape as the CAD solid to within 0.5% of its volume, and the DXF, CSV and XYZ files shall hold the same points.",
+  "passed": true,
+  "evidence": [
+   "Solids rebuilt from 5 side views: volumes within 0.07%",
+   "1326 DXF points read back with ezdxf: all match the CSV and XYZ files"
   ]
  }
 ];
