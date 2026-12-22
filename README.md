@@ -19,7 +19,7 @@ Blue shows the Mach number, from pale (slow) to dark (fast). Orange hatching mar
 
 ## What you can do with it
 
-**Say what the engine needs.** Enter flight Mach, altitude, airflow, the pressure recovery you want and the space you have. The inlet is sized as you type.
+**Say what the engine needs.** Enter flight Mach, altitude, airflow and the space you have. The inlet is sized as you type.
 
 ![The 3D sizing page, with the inlet on the left and the requirements on the right](docs/images/sizing.jpg)
 
@@ -45,11 +45,15 @@ Each comes whole or cut in half for a symmetry plane, as STEP or STL. You can ad
 
 ![The export window, with five shapes to choose from and the coordinate files below](docs/images/files.jpg)
 
-**Or rebuild it from its curves.** The S-duct centreline and walls come as XYZ points, a CSV table with the radius and area at each station, and smooth STEP curves with the round sections to loft. The lip and side view come as DXF, CSV and XYZ.
+**Or rebuild it from its curves.** The S-duct centreline and walls come as XYZ points, a CSV table with the radius and area at each station, and smooth STEP curves with the round sections to loft. For a revolve, download the half section as a closed DXF outline or CSV. An S-duct comes straightened out, because one revolve can't make a bend. The lip and side view come as files too.
 
-**Compare the options.** See which inlet type suits your speed, and find the shortest duct or the fewest ramps that meet your target.
+**Compare the options.** See which inlet type suits your speed, and find the shortest duct or the fewest ramps for a recovery target.
 
 ![Two charts: pressure recovery against flight Mach number for each inlet type, and recovery against duct length](docs/images/charts.jpg)
+
+**See it across speed and altitude.** Map dynamic pressure, stagnation temperature and pressure, Reynolds number, the airflow a fixed inlet passes, or the size it would need. Take every value away as a CSV table.
+
+![A map of airflow against airspeed and altitude, with two charts through the design point](docs/images/envelope.jpg)
 
 **Shape the shocks yourself.** Set each ramp by hand and watch the shocks, recovery and captured air change, at and below the design speed. Then send it to 3D.
 
@@ -57,7 +61,7 @@ Each comes whole or cut in half for a symmetry plane, as STEP or STL. You can ad
 
 ## Can you trust the numbers?
 
-There are 19 requirements. Each has a test, and the test run writes the [verification record](docs/verification.md). The strongest checks compare two independent routes to one number:
+There are 21 requirements. Each has a test, and the test run writes the [verification record](docs/verification.md). The strongest checks compare two independent routes to one number:
 
 | Check | Result |
 |---|---|
@@ -65,9 +69,11 @@ There are 19 requirements. Each has a test, and the test run writes the [verific
 | RAE M2129 S-duct recovery, predicted using only the other duct | 97.7%, measured 97.4% |
 | Shock tables, against NACA Report 1135 | Within 0.1% |
 | Cone flow, against NASA's validation case | Within 0.1% |
+| Speed and altitude map, against the gas equations written out separately | Within 0.1% |
 | Duct friction, against the exact Fanno flow equation | Within 0.1% |
 | Sharp-lip loss at a standstill, against NACA Report 1193 | 78.9%, report 79% |
 | Every export choice, 98 STEP files opened in OpenCASCADE | All valid solids |
+| Half sections, revolved and compared with the CAD volume | Within 0.3% |
 | Exported duct curves, against the published NASA and RAE equations | Within 0.001 mm |
 | Lip and side-view coordinates, against the CAD volume | Within 0.1% |
 

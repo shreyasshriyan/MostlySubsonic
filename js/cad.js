@@ -7,7 +7,7 @@ const Cad = (() => {
   const UNITS = { mm: { id: 'mm', k: 1, name: 'millimetres', digits: 4, dxf: 4 }, cm: { id: 'cm', k: .1, name: 'centimetres', digits: 5, dxf: 5 }, m: { id: 'm', k: .001, name: 'metres', digits: 7, dxf: 6 }, in: { id: 'in', k: 1 / 25.4, name: 'inches', digits: 6, dxf: 1 }, ft: { id: 'ft', k: 1 / 304.8, name: 'feet', digits: 7, dxf: 2 } };
 
   // ---------- which bodies ----------
-  const pick = (g, d) => ({ ...g, x: g.x + d * cos(g.a), y: g.y + d * sin(g.a) }), back = r => [...r].reverse();
+  const pick = (g, d) => ({ ...g, l: g.l + d, x: g.x + d * cos(g.a), y: g.y + d * sin(g.a) }), back = r => [...r].reverse();
   /* shape: inlet, air, both, around or filled. split keeps parts apart, tail is extra length at the outlet in mm,
      far the distance to the outer boundary in lip diameters. k comes from parts() on the page. */
   function bodies(k, { shape = 'inlet', split = false, half = false, tail = 0, far = 10 } = {}) {
@@ -17,7 +17,7 @@ const Cad = (() => {
       const { inner, outer, lip, edge } = k.rings, end = inner.at(-1), more = tail > 0 ? [[end, pick(end, tail)]] : [], name = more.map(() => 'outlet_pipe');
       const lo = outer.slice(0, edge + 1), od = outer.slice(edge), li = inner.slice(0, lip + 1), id = inner.slice(lip);
       if (shape === 'filled') out = [{ title: 'Filled inlet', runs: [lo, od], names: ['lip_outside', 'duct_outside'], caps: ['front', 'back'] }];
-      else if (shape === 'around') { const R = 2 * far * outer[0].r, y = end.y / 2, a = { x: outer[0].x - R, y, a: 0, r: R }, b = { ...a, x: end.x }; out = [{ title: 'Air', runs: [[a, b], [b, outer.at(-1)], back(od), back(lo), li, id, ...more], names: ['farfield', 'farfield', 'duct_outside', 'lip_outside', 'lip_inside', 'duct_inside', ...name], caps: ['farfield', 'outlet'] }]; }
+      else if (shape === 'around') { const R = 2 * far * outer[0].r, y = end.y / 2, a = { x: outer[0].x - R, y, a: 0, r: R }, b = { ...a, x: end.x, l: end.l }; out = [{ title: 'Air', runs: [[a, b], [b, outer.at(-1)], back(od), back(lo), li, id, ...more], names: ['farfield', 'farfield', 'duct_outside', 'lip_outside', 'lip_inside', 'duct_inside', ...name], caps: ['farfield', 'outlet'] }]; }
       else out = [...(!inlet ? [] : split ? lipAndDuct(k.rings) : [S.ductWall(k.rings)]),
       ...(air ? [{ title: 'Air', runs: [li, id, ...more], names: ['lip_inside', 'duct_inside', ...name], caps: ['inlet', 'outlet'] }] : [])];
     } else if (k.k) {
@@ -174,6 +174,13 @@ const Cad = (() => {
   /* list is already in the unit of the file */
   const step = (name, list, unit = 'mm') => stepFile(name, unit, F => list.map(b => F.solid(b.title, b.runs ? roundFaces(F, b) : flatFaces(F, b.faces), (b.voids || []).map(v => flatFaces(F, v)))));
 
+  /* The half section above the axis as a closed outline to revolve. A bent duct is straightened along its centreline,
+     which keeps every radius, area and volume. */
+  function profile({ runs, closed }) {
+    const q = runs.flat().map(g => [Number.isFinite(g.l) ? g.l : g.x, g.r]), out = closed ? q : [[q[0][0], 0], ...q, [q.at(-1)[0], 0]];
+    return out.filter((p, i) => hypot(p[0] - out.at(i - 1)[0], p[1] - out.at(i - 1)[1]) > 1e-9);
+  }
+
   // ---------- the duct as curves ----------
   /* Points along the duct from the throat to the engine face: distance, centre, angle, radius and the walls above and below.
      fine is the shape from duct.js with many points, n how many to keep. */
@@ -189,6 +196,6 @@ const Cad = (() => {
   function stepCurves(name, fine, list, unit) {
     return stepFile(name, unit, F => { const t = fine.map(p => p.s / fine.at(-1).s); return [...Object.values(CURVES).map(c => F.bspline(spline(fine.map(c), t))), ...list.map(g => { const { o, t: u, n } = frame(g); return F.add(`CIRCLE('',${F.axis(o, u, n)},${F.num(g.r)})`); })]; }, true);
   }
-  return { UNITS, bodies, scale, triangles, patches, stl, stlNamed, step, stations, stationsCSV, stepCurves, CURVES, spline };
+  return { UNITS, profile, bodies, scale, triangles, patches, stl, stlNamed, step, stations, stationsCSV, stepCurves, CURVES, spline };
 })();
 if (typeof module !== 'undefined') module.exports = Cad;

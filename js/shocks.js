@@ -34,7 +34,7 @@
     if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(Hh * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(Hh * dpr); }
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, W, Hh); if (!D || !now) { box = null; return; }
-    const g = D.geometry, B = shape(), x0 = -.22 * Math.max(1, g.lip[0] / 2), y1 = Math.max(1.28, B.top[1][1] + .1), y0 = -.24, wide = innerWidth > 940, aw = wide ? W - 412 : W, ay = wide ? 92 : 8, ah = wide ? Hh - ay - 178 : Hh - 16, sc = Math.min(aw / (B.x - x0), ah / (y1 - y0)); // the picture fills the screen, the inlet stays clear of the panels
+    const g = D.geometry, B = shape(), x0 = -.22 * Math.max(1, g.lip[0] / 2), y1 = Math.max(1.28, B.top[1][1] + .1), y0 = -.24, wide = innerWidth > 1120, aw = wide ? W - 412 : W, ay = wide ? 92 : 8, ah = wide ? Hh - ay - 178 : Hh - 16, sc = Math.min(aw / (B.x - x0), ah / (y1 - y0)); // the picture fills the screen, the inlet stays clear of the panels
     const ox = (aw - (B.x - x0) * sc) * .55 - x0 * sc, oy = ay + (ah + (y1 + y0) * sc) / 2, X = p => ox + p[0] * sc, Y = p => oy - p[1] * sc;
     const poly = (pts, f) => { ctx.beginPath(); pts.forEach((p, i) => i ? ctx.lineTo(X(p), Y(p)) : ctx.moveTo(X(p), Y(p))); ctx.closePath(); ctx.fillStyle = f; ctx.fill(); };
     const n = S.ramps.length, st = now.stations, path = now.path, C = [...g.corners, g.shoulder];

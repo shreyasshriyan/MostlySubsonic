@@ -24,6 +24,13 @@ const Sizing = (() => {
     if (q.type === 'cone') { const c = C_.best(q.M), Rc = Math.sqrt(area / Math.PI) * 1000; return { a, c, Rc, recovery: c.recovery, M2: c.M2 }; }
     const g = P.analyse(q.M, q.custom || ramps(q.M, q.n, q.mode), q.mode), H = Math.sqrt(area / q.aspect) * 1000; return { a, g, H, W: H * q.aspect, recovery: g.recovery, M2: g.M2 };
   }
-  return { air, duct, ramps, solve };
+  /* The air at another speed and altitude, what this inlet passes there, and the size it would need for the same airflow.
+     Ducts keep their throat Mach number. Spikes and ramps take in all the air ahead of them. */
+  function flight(q, r, M, h) {
+    const a = air({ ...q, M, h }), out = { V: a.V, q: .5 * a.rho * a.V * a.V, Tt: a.Tt, pt: a.pt, Re: a.rho * a.V / D_.viscosity(a.T) };
+    if (sub(q.type)) { const throat = D_.throatFor(q.mdot, q.Mth, a.pt * (M > 1 ? P.normalShock(M).pt : 1), a.Tt) * 1000; return { ...out, throat, flow: q.mdot * (r.D / throat) ** 2 }; }
+    return { ...out, capture: q.mdot / (a.rho * a.V), flow: a.rho * a.V * (q.type === 'cone' ? Math.PI * r.Rc ** 2 : r.W * r.H) / 1e6 };
+  }
+  return { air, duct, ramps, solve, flight };
 })();
 if (typeof module !== 'undefined') module.exports = Sizing;

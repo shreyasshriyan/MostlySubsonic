@@ -504,3 +504,54 @@ def test_coordinates_match_the_solid(evidence, tmp_path):
         assert doc.header["$INSUNITS"] == dict(mm=4, cm=5, m=6, ft=2, **{"in": 1})[u]
     evidence("Lip and side-view files agree in millimetres, centimetres, metres, inches and feet")
     evidence(f"{count} DXF points read back with ezdxf: all match the CSV and XYZ files")
+
+
+@pytest.mark.req("IN-20")
+def test_revolved_half_sections_match_the_solid(evidence, tmp_path):
+    ezdxf = pytest.importorskip("ezdxf", reason="needs ezdxf")
+    out, worst, count = run_js(tmp_path, solids=str(tmp_path))["solids"], 0, 0
+    for name, want in out.items():
+        path = tmp_path / f"{name}_revolve.csv"
+        if "_around_" in name and name.split("_")[0] in ("nasa", "m2129"):
+            continue                                            # the page does not offer this one: open air has no centreline
+        if not path.exists():
+            assert name.endswith("half") or "jet" in name       # ramps are flat, so there is nothing to revolve
+            continue
+        k, parts = MM[want["unit"]], {}
+        for row in path.read_text().split("\n")[1:-1]:
+            part, _, x, y = row.strip().split(",")
+            parts.setdefault(part, []).append((float(x) * k, float(y) * k))
+        assert len(parts) == len(want["volumes"]) and all(y >= 0 for q in parts.values() for _, y in q), name
+        for q, volume in zip(parts.values(), want["volumes"]):
+            worst, count = max(worst, abs(solid_of(q) / volume - 1)), count + 1
+        lines = list(ezdxf.readfile(path.with_suffix(".dxf")).modelspace())
+        assert [len(list(e.vertices)) for e in lines] == [len(q) for q in parts.values()] and all(e.is_closed for e in lines), name
+    assert worst < 5e-3
+    evidence(f"{count} half sections revolved: volumes within {worst:.2%} of the CAD bodies, bent ducts included")
+
+
+@pytest.mark.req("IN-21")
+def test_flight_map_matches_gas_equations(evidence, tmp_path):
+    base = dict(L=2000, face=600, off=300, aspect=1.2, Mth=.6, cr=1.3, rough=0, kind="arcs", n=3, mode="ramjet", custom=None)
+    asks = [({**base, **q}, [(q["M"], q["h"])] + [(M, h) for M in Ms for h in (0, 5, 11, 15, 20)]) for q, Ms in (
+        (dict(type="s", M=.8, h=11, mdot=16), (.2, .9, 1.4)), (dict(type="cone", M=2.2, h=16, mdot=30), (1.5, 3, 5)), (dict(type="ramp", M=3, h=20, mdot=30), (2, 4, 8)))]
+    out, worst, home, points = run_js(tmp_path, flights=[dict(q=q, at=at) for q, at in asks])["flights"], 0, 0, 0
+    for (q, at), r in zip(asks, out):
+        duct_type = q["type"] == "s"
+        for (M, h), got in zip(at, r["at"]):
+            T, p = atmosphere(h * 1000)[:2]
+            V = M * math.sqrt(1.4 * duct.R * T)
+            flux = p / (duct.R * T) * V                         # mass flow per area of the free stream
+            want = dict(V=V, q=.7 * p * M * M, Tt=T * gas.tt_t(M), pt=p * gas.pt_p(M), Re=flux / duct.viscosity(T))
+            if duct_type:
+                pt = want["pt"] * (gas.normal_shock(M)[3] if M > 1 else 1)
+                per = duct.flow_function(q["Mth"]) * pt / math.sqrt(duct.R * want["Tt"])
+                want |= dict(throat=2000 * math.sqrt(q["mdot"] / per / math.pi), flow=per * math.pi * (r["size"] / 2000) ** 2)
+            else:
+                Rc, W, H = r["size"]
+                want |= dict(capture=q["mdot"] / flux, flow=flux * (math.pi * Rc ** 2 if q["type"] == "cone" else W * H) / 1e6)
+            worst, points = max(worst, *(abs(got[k] / want[k] - 1) for k in want)), points + 1
+        home = max(home, abs(r["at"][0]["flow"] / q["mdot"] - 1))
+    assert worst < 1e-3 and home < 1e-9
+    evidence(f"{points} points on three maps: largest difference {worst:.0e}")
+    evidence(f"Airflow at the design point: within {home:.0e} of the airflow asked for")

@@ -1,2 +1,2 @@
 """Mostly Subsonic: sizing of aircraft engine inlets, from S-ducts to supersonic ramps and spikes."""
-__version__ = "1.2.0"
+__version__ = "1.3.0"

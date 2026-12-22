@@ -1,7 +1,7 @@
 // Runs the browser physics on a list of cases, for the Python parity test.
 const P = require('../js/physics.js'), fs = require('fs');
 const D = require('../js/duct.js'), C = require('../js/cone.js'), S = require('../js/solid.js'), Z = require('../js/sizer.js'), F = require('../js/profile.js'), K = require('../js/cad.js');
-const { jobs = [], opt = [], ducts = [], spikes = [], solids = null, asks = [], sharp = [], coords = null, curves = null, refused = [] } = JSON.parse(fs.readFileSync(process.argv[2]));
+const { jobs = [], opt = [], ducts = [], spikes = [], solids = null, asks = [], sharp = [], coords = null, curves = null, refused = [], flights = [] } = JSON.parse(fs.readFileSync(process.argv[2]));
 /* An engine face and length that suit the airflow, so any request can be sized. */
 function faceFor(q) { const a = Z.air(q), d = D.throatFor(q.mdot, .6, a.pt * (q.M > 1 ? P.normalShock(q.M).pt : 1), a.Tt) * 1000; return { face: d * 1.15, L: d * 4 }; }
 /* Every inlet type, as parts() on the page builds them, with some extreme lips and edges. */
@@ -17,6 +17,7 @@ function writeSolids(folder) {
   for (const [n, k] of Object.entries(inlets())) for (const shape of ['inlet', 'air', 'both', 'around', 'filled']) for (const split of shape === 'inlet' || shape === 'both' ? [false, true] : [false]) for (const half of [false, true]) {
     const unit = units[i++ % units.length], name = [n, shape, split ? 'split' : 'one', half ? 'half' : 'whole'].join('_'), tail = shape === 'inlet' || shape === 'filled' ? 0 : 120, list = K.bodies(k, { shape, split, half, tail, far: 5 }).map(b => K.scale(b, K.UNITS[unit].k));
     fs.writeFileSync(`${folder}/${name}.step`, K.step(name, list, unit)); fs.writeFileSync(`${folder}/${name}.stl`, Buffer.from(K.stl(list, unit))); fs.writeFileSync(`${folder}/${name}_named.stl`, K.stlNamed(list));
+    if (!half && !k.o) { const t = K.bodies(k, { shape, split, tail, far: 5 }).map(b => [b.title, K.profile(b)]); fs.writeFileSync(`${folder}/${name}_revolve.csv`, F.sectionCSV(t, K.UNITS[unit])); fs.writeFileSync(`${folder}/${name}_revolve.dxf`, F.dxf(t, K.UNITS[unit])); }
     out[name] = { unit, volumes: list.map(b => S.volume(K.triangles(b)) / K.UNITS[unit].k ** 3), faces: [...new Set(list.flatMap(b => [...K.patches(b).keys()]))] };
   }
   return out;
@@ -54,6 +55,7 @@ console.log(JSON.stringify({
   spikes: spikes.map(M => { const { cone, beta, recovery, M1, M2, capture, gap } = C.best(M); return { cone, beta, recovery, M1, M2, capture, gap }; }),
   asks: asks.map(q => { const r = Z.solve({ L: 4000, off: 0, aspect: 1.2, Mth: .6, cr: 1.25, rough: 0, kind: 'arcs', n: 2, mode: 'ramjet', face: 1e5, ...q, ...(q.type === 'cone' || q.type === 'ramp' ? {} : faceFor(q)) }); return r.D ? { D: r.D } : { area: r.Rc ? Math.PI * (r.Rc / 1000) ** 2 : r.W * r.H / 1e6 }; }),
   refused: refused.map(q => { try { Z.solve({ L: 2000, face: 600, off: 0, type: 'straight', rough: 0, kind: 'arcs', ...q }); return ''; } catch (e) { return e.message; } }),
+  flights: flights.map(({ q, at }) => { const r = Z.solve(q); return { size: r.D || [r.Rc, r.W, r.H], at: at.map(([M, h]) => Z.flight(q, r, M, h)) }; }),
   sharp: sharp.map(([a, b]) => D.sharpLip(a, b)),
   solids: solids && writeSolids(solids),
   coords: coords && writeCoords(coords),

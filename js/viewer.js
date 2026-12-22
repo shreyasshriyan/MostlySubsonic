@@ -1,23 +1,24 @@
 /* A small WebGL viewer: drag to turn, pinch or use the buttons to zoom, cut the model open, and watch the air move. */
 function Viewer(canvas) {
-  const gl = canvas.getContext('webgl', { antialias: true, alpha: true, premultipliedAlpha: false }); if (!gl) return null;
+  const gl = canvas.getContext('webgl', { antialias: true, alpha: true, premultipliedAlpha: true }); if (!gl) return null;
   const VS = 'attribute vec3 p,n;attribute float v;uniform mat4 m;uniform float size;varying vec3 w,N;varying float V;void main(){w=p;N=n;V=v;gl_Position=m*vec4(p,1.);gl_PointSize=size;}';
   // v is 0 to 1 along the Mach scale. Below 0 is bare metal, below -1.5 a cut face, below -2.5 a shock, below -3.5 an air dot
+  // Colours are multiplied by their opacity, so smoothed edges fade into the sky and not into black
   // The body is satin white lit by the sky it flies in: top and low are the sky's colours overhead and at the horizon
   const FS = `precision highp float;varying vec3 w,N;varying float V;uniform float cut,eps,px;uniform vec3 eye,top,low,sun;
 vec3 scale(float t){vec3 a=vec3(.76,.95,1.),b=vec3(.20,.62,.95),c=vec3(.03,.13,.40);return t<.5?mix(a,b,t*2.):mix(b,c,t*2.-1.);}
 void main(){if(cut>.5&&w.z>eps)discard;
-if(V<-3.5){vec2 q=gl_PointCoord-.5;float d=length(q);if(d>.5)discard;gl_FragColor=vec4(mix(vec3(1.),vec3(.05,.15,.34),smoothstep(.28,.36,d)),smoothstep(.5,.42,d)*(d>.32?.55:1.));return;}
-if(V<-2.5){gl_FragColor=vec4(1.,1.,1.,.26);return;}
+if(V<-3.5){vec2 q=gl_PointCoord-.5;float d=length(q);if(d>.5)discard;float o=smoothstep(.5,.42,d)*(d>.32?.55:1.);gl_FragColor=vec4(mix(vec3(1.),vec3(.05,.15,.34),smoothstep(.28,.36,d))*o,o);return;}
+if(V<-2.5){gl_FragColor=vec4(.26);return;}
 if(V<-1.5){float s=mod(gl_FragCoord.x+gl_FragCoord.y,8.*px);gl_FragColor=vec4(mix(vec3(1.,.93,.89),vec3(1.,.42,.18),smoothstep(5.*px,5.8*px,s)*smoothstep(8.*px,7.4*px,s)),1.);return;}
 vec3 e=normalize(eye-w),k=normalize(N);if(dot(k,e)<0.)k=-k;vec3 l=sun,r=reflect(-e,k);float d=max(dot(k,l),0.),h=.5+.5*k.y,f=pow(1.-max(dot(k,e),0.),3.),s=pow(max(dot(r,l),0.),40.);
 vec3 above=mix(top,vec3(1.),.62),below=mix(low,top,.55),fill=mix(below,above,smoothstep(.05,.95,h)),glow=mix(below,mix(low,vec3(1.),.5),smoothstep(-.35,.5,r.y));
 vec3 c;if(V<0.){c=vec3(.97,.985,1.)*(fill*.70+vec3(1.,.985,.96)*.54*d);c=mix(c,glow,.10+.45*f)+.22*s;}
-else{c=scale(clamp(V,0.,1.))*mix(vec3(.60,.72,.90),vec3(1.05),clamp(.18+.32*h+.62*d,0.,1.));c=mix(c,glow,.30*f)+.10*s;}gl_FragColor=vec4(c,1.);}`;
+else{c=scale(clamp(V,0.,1.))*mix(vec3(.60,.72,.90),vec3(1.05),clamp(.18+.32*h+.62*d,0.,1.));c=mix(c,glow,.30*f)+.10*s;}gl_FragColor=vec4(min(c,1.),1.);}`;
   const sh = (t, s) => { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(o)); return o; };
   const pr = gl.createProgram(); gl.attachShader(pr, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, FS)); gl.linkProgram(pr); gl.useProgram(pr);
   const A = ['p', 'n', 'v'].map(k => gl.getAttribLocation(pr, k)), U = Object.fromEntries(['m', 'size', 'cut', 'eps', 'eye', 'px', 'top', 'low', 'sun'].map(k => [k, gl.getUniformLocation(pr, k)]));
-  gl.enable(gl.DEPTH_TEST); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+  gl.enable(gl.DEPTH_TEST); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
   // The whole inlet is seen from further forward, to look into its mouth
   const VIEWS = { whole: { yaw: -.78, pitch: .24, zoom: 1 }, cut: { yaw: -.42, pitch: .28, zoom: 1 }, air: { yaw: -.42, pitch: .28, zoom: 1 } }; let mode = 'whole', cam = { ...VIEWS[mode], yaw: VIEWS[mode].yaw - .7 }, goal = { ...VIEWS[mode] }, model = null, fit = [], light = [[.09, .33, .63], [.55, .75, .91]], clock = 0, last = 0, dirty = true; const dots = gl.createBuffer(); let dotData = new Float32Array(0);
 

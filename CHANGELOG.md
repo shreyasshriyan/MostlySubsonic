@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.3.0 (December 2026)
+
+- The model no longer has a thin black line around it.
+- Half sections to revolve in CAD, as DXF or CSV, for S-duct, straight and spike inlets.
+- Speed and altitude maps: dynamic pressure, stagnation temperature and pressure, Reynolds number, airflow and size, with charts through the design point and a CSV table.
+- Recovery is no longer an input. It is an answer, checked against measured ducts or MIL-E-5008B. An optional target sits next to the button that uses it.
+- The examples have technical names.
+- Two new requirements, 21 in total.
+- The S-duct spline has its own button under Sizes, and clearer names in the export window.
+- The layout holds together on narrower windows.
+
 ## 1.2.0 (December 2026)
 
 - Exports in millimetres, centimetres, metres, inches or feet.

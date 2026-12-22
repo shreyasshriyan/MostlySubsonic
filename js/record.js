@@ -161,5 +161,22 @@ const RECORD = [
    "NASA and RAE ducts, 101 points in five units: largest difference 0.00005 mm",
    "Largest gap to the exact duct: 0.0002 mm for the CAD surface, 0.0001 mm for the STEP curves"
   ]
+ },
+ {
+  "id": "IN-20",
+  "text": "The half section of a round inlet, revolved about its axis, shall give the volume of the CAD body to within 0.5%, for every export shape. Bent ducts are straightened along their centreline.",
+  "passed": true,
+  "evidence": [
+   "57 half sections revolved: volumes within 0.08% of the CAD bodies, bent ducts included"
+  ]
+ },
+ {
+  "id": "IN-21",
+  "text": "The speed and altitude map shall match the standard atmosphere and gas equations to within 0.1%, and give back the sized inlet at the design point.",
+  "passed": true,
+  "evidence": [
+   "48 points on three maps: largest difference 1e-15",
+   "Airflow at the design point: within 2e-16 of the airflow asked for"
+  ]
  }
 ];

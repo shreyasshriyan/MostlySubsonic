@@ -16,10 +16,10 @@ const Solid = (() => {
     for (let i = 0; i < n; i++) { const f = PI / 2 * i / n; inner.push({ x: -a * cos(f), y: 0, a: 0, r: rt + b * (1 - sin(f)) }); }
     // About 80 rings, closer together halfway along, where two arcs meet and the curvature jumps
     const last = shape.length - 1, step = Math.max(1, Math.round(last / 80)), near = i => { const d = Math.abs(i - last / 2); return d < step && (d & (d - 1)) === 0; };
-    const duct = shape.filter((_, i) => i % step === 0 || i === last || near(i)).map(p => ({ x: p.x * D, y: p.y * D, a: p.a, r: p.r * D, s: p.s }));
+    const duct = shape.filter((_, i) => i % step === 0 || i === last || near(i)).map(p => ({ x: p.x * D, y: p.y * D, a: p.a, r: p.r * D, s: p.s, l: p.s * D })); // l is the length along the duct
     inner.push(...duct);
     // Behind the throat the outside follows the duct, so a long lip bends with it
-    const on = x => { if (x <= 0) return { x, y: 0, a: 0 }; const k = Math.max(1, shape.findIndex(p => p.s * D >= x)), p = shape[k - 1], q = shape[k], u = (x / D - p.s) / (q.s - p.s); return { x: (p.x + (q.x - p.x) * u) * D, y: (p.y + (q.y - p.y) * u) * D, a: p.a + (q.a - p.a) * u }; };
+    const on = x => { if (x <= 0) return { x, y: 0, a: 0 }; const k = Math.max(1, shape.findIndex(p => p.s * D >= x)), p = shape[k - 1], q = shape[k], u = (x / D - p.s) / (q.s - p.s); return { l: x, x: (p.x + (q.x - p.x) * u) * D, y: (p.y + (q.y - p.y) * u) * D, a: p.a + (q.a - p.a) * u }; };
     // The cowl is never thinner than the wall. A ring sits exactly at the throat, where the lip can be split from the duct
     const under = x => { let k = 0; while (k < last && shape[k].s * D < x) k++; return x > 0 ? shape[k].r * D + wall : 0; }, f0 = e > a ? Math.acos(1 - a / e) : PI / 2, lean = f0 < PI / 2 - 1e-6 ? [...Array.from({ length: n / 2 }, (_, i) => f0 * 2 * i / n), ...Array.from({ length: n + 1 }, (_, i) => f0 + (PI / 2 - f0) * i / n)] : Array.from({ length: n + 1 }, (_, i) => PI / 2 * i / n);
     lean.forEach((f, i) => { const x = f === f0 && e > a ? 0 : -a + e * (1 - cos(f)); outer.push({ ...on(x), r: Math.max(rc + d * sin(f), under(x)) }); });
