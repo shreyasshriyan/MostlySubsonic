@@ -51,9 +51,11 @@ Each comes whole or cut in half for a symmetry plane, as STEP or STL. You can ad
 
 ![Two charts: pressure recovery against flight Mach number for each inlet type, and recovery against duct length](docs/images/charts.jpg)
 
-**See it across speed and altitude.** Map dynamic pressure, stagnation temperature and pressure, Reynolds number, the airflow a fixed inlet passes, or the size it would need. Take every value away as a CSV table.
+**See it across speed and altitude.** Map dynamic pressure, stagnation temperature and pressure, Reynolds number, the airflow through the lip, or the size it would need. A second chart takes a duct of fixed shape away from its design point: recovery, losses, Mach numbers, mass-flow ratio and additive drag, against speed, altitude, airflow or length. Take every value away as a CSV table.
 
 ![A map of airflow against airspeed and altitude, with two charts through the design point](docs/images/envelope.jpg)
+
+![Pressure recovery against airflow, with one line for each duct length](docs/images/sweep.jpg)
 
 **Shape the shocks yourself.** Set each ramp by hand and watch the shocks, recovery and captured air change, at and below the design speed. Then send it to 3D.
 
@@ -61,7 +63,7 @@ Each comes whole or cut in half for a symmetry plane, as STEP or STL. You can ad
 
 ## Can you trust the numbers?
 
-There are 21 requirements. Each has a test, and the test run writes the [verification record](docs/verification.md). The strongest checks compare two independent routes to one number:
+There are 22 requirements. Each has a test, and the test run writes the [verification record](docs/verification.md). The strongest checks compare two independent routes to one number:
 
 | Check | Result |
 |---|---|
@@ -79,14 +81,15 @@ There are 21 requirements. Each has a test, and the test run writes the [verific
 
 **It is for early sizing only.** Check a chosen design with CFD.
 
-- S-duct recovery is an estimate. Its bend loss has one number, fitted to two test ducts at about throat Mach 0.6.
-- Spike and ramp inlets have no friction or boundary layer, so their real recovery is lower.
+- S-duct recovery is an estimate. Its bend loss has one number, fitted to two test ducts at about throat Mach 0.6. Two ducts can't confirm how the loss grows with angle: a loss that ignores the angle also lands within half a point.
+- Spike and ramp recovery is for the shocks only. The turn back to the engine, the diffuser, friction and boundary layers all lower it.
+- The best ramps and spikes usually turn the flow so far that the shock on the outside of the cowl detaches. The page warns when this happens.
 - Distortion at the engine face is not predicted.
 - Air is a perfect gas with γ = 1.4, which drifts above about 800 K.
 
 ## How it works
 
-1. **Ducts.** The throat is sized from compressible mass flow. Friction is followed along the duct with the local Mach number. Bends add a loss that grows with the turning angle squared, because turning makes the flow swirl.
+1. **Ducts.** The throat is sized from compressible mass flow. Friction is followed along the duct with the local Mach number. Bends add one fitted loss that covers swirl, separation and mixing. It is assumed to grow with the turning angle squared.
 2. **Ramps.** Each ramp turns the flow through a weak oblique shock. The best ramps give shocks of equal strength (Oswatitsch, 1944). Every ramp shock meets the lip at the design Mach number.
 3. **Spike.** The Taylor-Maccoll equation gives the flow over the cone. A normal shock at the lip follows, averaged over the air that enters.
 4. **CAD.** The browser writes smooth B-spline solids as STEP itself, with no library.

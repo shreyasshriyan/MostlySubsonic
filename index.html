@@ -13,12 +13,12 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Gabarito:wght@500;600;700;800&display=swap">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231b74be'/%3E%3Cpath d='M5 21c9 0 10-10 22-10' fill='none' stroke='%23ff5a1f' stroke-width='8'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="style.css?v=13">
+<link rel="stylesheet" href="style.css?v=14">
 </head>
 <body>
 <main id="desk">
   <div id="sky" aria-hidden="true"></div>
-  <header id="top"><a id="brand" href="index.html"><b>Mostly Subsonic</b><span>Don't choke.</span></a><nav aria-label="Pages"><a href="index.html" aria-current="page">3D sizing</a><a href="shocks.html">Shock design</a><a href="https://github.com/shreyasshriyan/MostlySubsonic" target="_blank" rel="noopener">GitHub</a></nav></header>
+  <header id="top"><a id="brand" href="index.html"><b>Mostly Subsonic</b><span>Don't choke.</span></a><h1>Size an aircraft engine inlet and take it into CAD and CFD.</h1><nav aria-label="Pages"><a href="index.html" aria-current="page">3D sizing</a><a href="shocks.html">Shock design</a><a href="https://github.com/shreyasshriyan/MostlySubsonic" target="_blank" rel="noopener">GitHub</a></nav></header>
   <canvas id="cv" tabindex="0" role="img" aria-label="3D view of the inlet. Drag or use the arrow keys to turn it."></canvas>
   <div id="types" role="group" aria-label="Inlet type"></div>
   <div id="warn" role="status"></div>
@@ -52,17 +52,18 @@
   <div class="row send"><button class="main" id="get-step">STEP</button><button id="get-stl">STL</button><button id="get-named">STL with named faces</button></div>
   <h3>Coordinates</h3>
   <table class="get"><tbody>
-    <tr id="duct-row"><td><b id="spline-name">S-duct spline</b><label>Points <input type="number" id="pts" min="5" max="1001" step="1"></label></td><td><button id="duct-centre">Centreline XYZ</button><button id="duct-top">Top XYZ</button><button id="duct-bottom">Bottom XYZ</button><button id="duct-csv">CSV</button><button id="duct-step">STEP curves</button></td></tr>
-    <tr id="turn-row"><td><b>Revolve profile</b><span id="turn-say"></span></td><td><button id="turn-dxf">DXF</button><button id="turn-csv">CSV</button></td></tr>
+    <tr id="duct-row"><td><b id="spline-name">S-duct spline</b><label>Points <input type="number" id="pts" min="5" max="1001" step="1"></label></td><td><button id="duct-centre">Centreline XYZ</button><button id="duct-top">Top XYZ</button><button id="duct-bottom">Bottom XYZ</button><button id="duct-csv">CSV</button><button id="duct-plain">Fusion CSV</button><button id="duct-step">STEP curves</button></td></tr>
+    <tr id="turn-row"><td><b>Revolve profile</b><span id="turn-say"></span></td><td><button id="turn-step">STEP</button><button id="turn-dxf">DXF</button><button id="turn-csv">CSV</button></td></tr>
     <tr><td><b>Side view</b>The middle cross-section</td><td><button id="dxf">DXF</button><button id="csv">CSV</button></td></tr>
     <tr><td><b>Lip</b>Inside and outside curves</td><td><button id="lip-dxf">DXF</button><button id="lip-csv">CSV</button><button id="lip-xyz">XYZ</button></td></tr></tbody></table>
   <p id="axes"></p>
+  <details><summary>Conditions to set in CFD</summary><table><tbody id="bc"></tbody></table></details>
 </dialog>
 <p id="note" role="status"></p>
 
 <section class="band"><div class="two">
   <div><h2>Does it work?</h2><ul id="checks" aria-live="polite"></ul></div>
-  <div><h2>Sizes</h2><table><tbody id="sizes"></tbody></table><button id="spline">Download the S-duct spline</button><button id="deep">Open in Shock design</button></div>
+  <div><h2>Sizes</h2><table><tbody id="sizes"></tbody></table><button id="sum">Download a summary</button><button id="spline">Download the S-duct spline</button><button id="deep">Open in Shock design</button></div>
 </div></section>
 
 <section class="band blue" id="lipband"><div class="two">
@@ -71,22 +72,28 @@
 </div></section>
 
 <section class="band"><div class="two">
-  <div><h2 id="mh">Which inlet suits this speed?</h2><svg id="pt" role="img" aria-labelledby="mh"></svg><p>At Mach 4, from the top: 3 ramps, 2 ramps, spike, straight. Shock losses only, each type at its best angles for every Mach number.</p></div>
-  <div><h2 id="th"></h2><svg id="pd" role="img" aria-labelledby="th"></svg><p id="tn"></p><div class="row" id="meetbox"><div id="goal"></div><button id="meet"></button></div></div>
+  <div><h2 id="mh">Which inlet suits this speed?</h2><svg id="pt" role="img" aria-labelledby="mh"></svg><p>At Mach 4, from the top: 3 ramps, 2 ramps, spike, straight. Shock losses only, each type at its best angles for every Mach number.</p><button id="png-types">Save image</button></div>
+  <div><h2 id="th"></h2><svg id="pd" role="img" aria-labelledby="th"></svg><p id="tn"></p><button id="png-size">Save image</button><div class="row" id="meetbox"><div id="goal"></div><button id="meet"></button></div></div>
 </div></section>
 
 <section class="band blue" id="envelope"><h2>Across speed and altitude</h2>
-  <div class="row"><select data-e="what" aria-label="Quantity to show"></select><div class="seg" data-e="axis" role="group" aria-label="Horizontal axis"><button data-x="V" aria-pressed="true">Airspeed</button><button data-x="M" aria-pressed="false">Mach</button></div><button data-e="csv">All values, CSV</button></div>
+  <div class="row"><select data-e="what" aria-label="Quantity to show"></select><div class="seg" data-e="axis" role="group" aria-label="Horizontal axis"><button data-x="V" aria-pressed="true">Airspeed</button><button data-x="M" aria-pressed="false">Mach</button></div><button data-e="csv">All values, CSV</button><button data-e="png">Save image</button></div>
   <div class="two"><div><svg data-e="map" class="map" role="img"></svg><p data-e="read"></p></div>
   <div><h3 data-e="mach-t"></h3><svg data-e="mach" class="cut" role="img" aria-label="Against Mach number at your altitude"></svg><h3 data-e="alt-t"></h3><svg data-e="alt" class="cut" role="img" aria-label="Against altitude at your Mach number"></svg></div></div></section>
 
-<section class="band navy"><h2>Checked against real ducts</h2><p>Pressure recovery at the engine face, at about Mach 0.6 in the throat. Each duct is predicted using bend data from the other one only, so neither prediction has seen its own answer.</p><div id="tests"></div></section>
+<section class="band" id="sweep"><h2>This duct away from its design point</h2><p>The throat, lip and engine face stay the size you have now. Change one thing and see what the duct does.</p>
+  <div class="row"><label>Show <select data-w="y"></select></label><label>against <select data-w="x"></select></label><label>with a line for each <select data-w="by"></select></label></div>
+  <div class="row"><div class="seg" data-w="mode" role="group" aria-label="How airflow changes"><button data-c="1" aria-pressed="true">Engine at one setting</button><button data-c="0" aria-pressed="false">Same kg/s everywhere</button></div><button data-w="csv">These lines, CSV</button><button data-w="png">Save image</button></div>
+  <svg data-w="plot" role="img"></svg><p data-w="say"></p></section>
+
+<section class="band navy"><h2>Checked against real ducts</h2><p>Pressure recovery at the engine face, at about Mach 0.6 in the throat. Each duct is predicted using bend data from the other one only, so neither prediction has seen its own answer. Two ducts are too few to prove the bend law: a loss that ignores the angle also lands within half a point. Every other equation has its own test, listed in the <a href="#req">22 requirements</a>.</p><div id="tests"></div></section>
 
 <section class="band"><div class="folds">
+  <details><summary>Every requirement and its test</summary><ul id="req"></ul></details>
   <details open><summary>How it is worked out</summary><ul class="lim">
     <li><b>Throat.</b> Compressible mass flow at the throat Mach number you choose, with the outside air from the 1976 standard atmosphere.</li>
     <li><b>Wall friction.</b> Followed along the duct with the local Mach number, using Haaland's friction factor and Sutherland's viscosity.</li>
-    <li><b>Bends.</b> Turning the flow makes it swirl. Swirl speed grows with the turning angle, so its energy grows with the angle squared. All of it counts as lost.</li>
+    <li><b>Bends.</b> One fitted number covers swirl, separation and mixing together. It grows with the turning angle squared, which is an assumption. It can't tell which of two bend shapes is better.</li>
     <li><b>Spike.</b> The Taylor–Maccoll equation gives the flow over the cone. A normal shock at the lip follows, averaged over the air that enters.</li>
     <li><b>Ramps.</b> The same shock solver as the Shock design page, at its best angles.</li>
     <li><b>Lip.</b> A quarter ellipse on each side of the foremost edge. The sharp-lip loss comes from a momentum balance on the captured air (NACA Report 1193).</li></ul></details>
@@ -95,7 +102,7 @@
     <li>Wellborn, Reichert and Okiishi, <a href="https://ntrs.nasa.gov/citations/19930002889" target="_blank" rel="noopener">An experimental investigation of the flow in a diffusing S-duct</a>, NASA TM 105809, 1992. Shape of the NASA duct.</li>
     <li>Reichert and Wendt, <a href="https://ntrs.nasa.gov/citations/19930010779" target="_blank" rel="noopener">S-duct flow control using arrays of low-profile vortex generators</a>, NASA, 1993. Measured recovery of 96.71% and DC60 for the plain duct.</li>
     <li><a href="https://www.researchgate.net/publication/353432853" target="_blank" rel="noopener">CFD validation and flow control of RAE-M2129 S-duct diffuser</a>, Aerospace, 2021. M2129 shape and the measured recovery of 97.44%.</li>
-    <li>Anderson and others, <a href="https://ntrs.nasa.gov/citations/20040040176" target="_blank" rel="noopener">NASA study of the redesigned M2129 inlet</a>, 2004. Supersonic flow above throat Mach 0.70.</li>
+    <li>Anderson and others, <a href="https://ntrs.nasa.gov/citations/20040040176" target="_blank" rel="noopener">Optimal micro-vane flow control for compact air vehicle inlets</a>, NASA TM-2004-212936, 2004. CFD of a tighter M2129 duct, with supersonic flow well above throat Mach 0.70.</li>
     <li>Fradenburgh and Wyatt, <a href="https://ntrs.nasa.gov/citations/19930090984" target="_blank" rel="noopener">Theoretical performance characteristics of sharp-lip inlets at subsonic speeds</a>, NACA Report 1193, 1954.</li>
     <li>Boeing, <a href="https://ntrs.nasa.gov/citations/19740009642" target="_blank" rel="noopener">727 airplane center duct inlet tests</a>, NASA CR-131534. Lip areas of 1.30 to 1.35 for standing still and crosswind.</li>
     <li>NASA, <a href="https://ntrs.nasa.gov/citations/19760010057" target="_blank" rel="noopener">TM X-3332</a>, 1976. Tested lips with an area ratio of 1.30 and 2:1 ellipses.</li>
@@ -107,16 +114,19 @@
     <li>Seddon and Goldsmith, Intake Aerodynamics. General reference.</li></ul></details>
 </div></section>
 <footer class="band"><p>Mostly Subsonic is by Shreyas Shriyan. <a href="https://github.com/shreyasshriyan/MostlySubsonic" target="_blank" rel="noopener">Code and tests on GitHub</a>. To compare CFD or test results, use <a href="https://shreyasshriyan.github.io/ParaInlet/" target="_blank" rel="noopener">ParaInlet</a>, a separate group project.</p></footer>
-<script src="js/physics.js?v=13"></script>
-<script src="js/duct.js?v=13"></script>
-<script src="js/cone.js?v=13"></script>
-<script src="js/sizer.js?v=13"></script>
-<script src="js/solid.js?v=13"></script>
-<script src="js/cad.js?v=13"></script>
-<script src="js/profile.js?v=13"></script>
-<script src="js/viewer.js?v=13"></script>
-<script src="js/sky.js?v=13"></script>
-<script src="js/envelope.js?v=13"></script>
-<script src="js/sizing.js?v=13"></script>
+<script src="js/physics.js?v=14"></script>
+<script src="js/duct.js?v=14"></script>
+<script src="js/cone.js?v=14"></script>
+<script src="js/sizer.js?v=14"></script>
+<script src="js/solid.js?v=14"></script>
+<script src="js/cad.js?v=14"></script>
+<script src="js/profile.js?v=14"></script>
+<script src="js/viewer.js?v=14"></script>
+<script src="js/sky.js?v=14"></script>
+<script src="js/record.js?v=14"></script>
+<script src="js/chart.js?v=14"></script>
+<script src="js/envelope.js?v=14"></script>
+<script src="js/sweep.js?v=14"></script>
+<script src="js/sizing.js?v=14"></script>
 </body>
 </html>

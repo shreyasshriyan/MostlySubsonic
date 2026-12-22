@@ -175,8 +175,16 @@ const RECORD = [
   "text": "The speed and altitude map shall match the standard atmosphere and gas equations to within 0.1%, and give back the sized inlet at the design point.",
   "passed": true,
   "evidence": [
-   "48 points on three maps: largest difference 1e-15",
+   "68 points on three maps: largest difference 3e-06. 10 points with a detached shock: airflow left blank",
    "Airflow at the design point: within 2e-16 of the airflow asked for"
+  ]
+ },
+ {
+  "id": "IN-22",
+  "text": "A duct of fixed shape taken to another speed, altitude, airflow or length shall match the Python model to within 0.1%, balance momentum up to the lip, and give no answer where the duct chokes.",
+  "passed": true,
+  "evidence": [
+   "150 conditions: largest difference 2e-13. 66 choked conditions: all left blank"
   ]
  }
 ];

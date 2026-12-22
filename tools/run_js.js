@@ -1,7 +1,7 @@
 // Runs the browser physics on a list of cases, for the Python parity test.
 const P = require('../js/physics.js'), fs = require('fs');
 const D = require('../js/duct.js'), C = require('../js/cone.js'), S = require('../js/solid.js'), Z = require('../js/sizer.js'), F = require('../js/profile.js'), K = require('../js/cad.js');
-const { jobs = [], opt = [], ducts = [], spikes = [], solids = null, asks = [], sharp = [], coords = null, curves = null, refused = [], flights = [] } = JSON.parse(fs.readFileSync(process.argv[2]));
+const { jobs = [], opt = [], ducts = [], spikes = [], solids = null, asks = [], sharp = [], coords = null, curves = null, refused = [], flights = [], sweeps = [] } = JSON.parse(fs.readFileSync(process.argv[2]));
 /* An engine face and length that suit the airflow, so any request can be sized. */
 function faceFor(q) { const a = Z.air(q), d = D.throatFor(q.mdot, .6, a.pt * (q.M > 1 ? P.normalShock(q.M).pt : 1), a.Tt) * 1000; return { face: d * 1.15, L: d * 4 }; }
 /* Every inlet type, as parts() on the page builds them, with some extreme lips and edges. */
@@ -55,6 +55,7 @@ console.log(JSON.stringify({
   spikes: spikes.map(M => { const { cone, beta, recovery, M1, M2, capture, gap } = C.best(M); return { cone, beta, recovery, M1, M2, capture, gap }; }),
   asks: asks.map(q => { const r = Z.solve({ L: 4000, off: 0, aspect: 1.2, Mth: .6, cr: 1.25, rough: 0, kind: 'arcs', n: 2, mode: 'ramjet', face: 1e5, ...q, ...(q.type === 'cone' || q.type === 'ramp' ? {} : faceFor(q)) }); return r.D ? { D: r.D } : { area: r.Rc ? Math.PI * (r.Rc / 1000) ** 2 : r.W * r.H / 1e6 }; }),
   refused: refused.map(q => { try { Z.solve({ L: 2000, face: 600, off: 0, type: 'straight', rough: 0, kind: 'arcs', ...q }); return ''; } catch (e) { return e.message; } }),
+  sweeps: sweeps.map(({ q, at }) => { const r = Z.solve(q); return { D: r.D, at: at.map(([c, corrected]) => { try { return Z.fixed(q, r, c, corrected); } catch { return null; } }) }; }),
   flights: flights.map(({ q, at }) => { const r = Z.solve(q); return { size: r.D || [r.Rc, r.W, r.H], at: at.map(([M, h]) => Z.flight(q, r, M, h)) }; }),
   sharp: sharp.map(([a, b]) => D.sharpLip(a, b)),
   solids: solids && writeSolids(solids),

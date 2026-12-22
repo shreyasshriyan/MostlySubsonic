@@ -58,7 +58,7 @@ const Cad = (() => {
       out.push(box('Air', Q, y0, z, e => is(e, front) ? 'inlet' : is(e, out2) ? 'outlet' : is(e, [q[n - 2], q[n - 1]]) ? 'cowl_inside' : 'ramp_inside', half ? 'symmetry' : 'side_inside', 'side_inside')); }
     return out;
   }
-  const scaleRing = (g, k) => ({ ...g, x: g.x * k, y: g.y * k, r: g.r * k }), scalePts = (q, k) => q.map(p => p.map(v => v * k)), scaleFace = (f, k) => ({ ...f, pts: scalePts(f.pts, k), holes: f.holes?.map(h => scalePts(h, k)) });
+  const scaleRing = (g, k) => ({ ...g, x: g.x * k, y: g.y * k, r: g.r * k, l: g.l * k }), scalePts = (q, k) => q.map(p => p.map(v => v * k)), scaleFace = (f, k) => ({ ...f, pts: scalePts(f.pts, k), holes: f.holes?.map(h => scalePts(h, k)) });
   const scale = (b, k) => b.runs ? { ...b, runs: b.runs.map(r => r.map(g => scaleRing(g, k))) } : { ...b, faces: b.faces.map(f => scaleFace(f, k)), voids: b.voids?.map(v => v.map(f => scaleFace(f, k))) };
 
   // ---------- triangles, grouped by face name ----------
@@ -181,6 +181,14 @@ const Cad = (() => {
     return out.filter((p, i) => hypot(p[0] - out.at(i - 1)[0], p[1] - out.at(i - 1)[1]) > 1e-9);
   }
 
+  /* The same half section as smooth curves, one for each face, which revolve into clean surfaces. */
+  function stepProfile(name, list, unit) {
+    return stepFile(name, unit, F => list.flatMap(({ runs, closed }) => {
+      const at = g => [Number.isFinite(g.l) ? g.l : g.x, g.r, 0], first = at(runs[0][0]), last = at(runs.at(-1).at(-1)), all = runs.map(r => r.map(at)).concat(closed ? [] : [[last, [last[0], 0, 0]], [[last[0], 0, 0], [first[0], 0, 0]], [[first[0], 0, 0], first]]);
+      return all.map(q => { const d = [0]; q.forEach((p, i) => { if (i) d.push(d[i - 1] + hypot(p[0] - q[i - 1][0], p[1] - q[i - 1][1])); }); return F.bspline(spline(q, d.map(v => v / d.at(-1)))); });
+    }), true);
+  }
+
   // ---------- the duct as curves ----------
   /* Points along the duct from the throat to the engine face: distance, centre, angle, radius and the walls above and below.
      fine is the shape from duct.js with many points, n how many to keep. */
@@ -196,6 +204,6 @@ const Cad = (() => {
   function stepCurves(name, fine, list, unit) {
     return stepFile(name, unit, F => { const t = fine.map(p => p.s / fine.at(-1).s); return [...Object.values(CURVES).map(c => F.bspline(spline(fine.map(c), t))), ...list.map(g => { const { o, t: u, n } = frame(g); return F.add(`CIRCLE('',${F.axis(o, u, n)},${F.num(g.r)})`); })]; }, true);
   }
-  return { UNITS, profile, bodies, scale, triangles, patches, stl, stlNamed, step, stations, stationsCSV, stepCurves, CURVES, spline };
+  return { UNITS, profile, stepProfile, bodies, scale, triangles, patches, stl, stlNamed, step, stations, stationsCSV, stepCurves, CURVES, spline };
 })();
 if (typeof module !== 'undefined') module.exports = Cad;

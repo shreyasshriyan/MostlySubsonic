@@ -530,11 +530,42 @@ def test_revolved_half_sections_match_the_solid(evidence, tmp_path):
     evidence(f"{count} half sections revolved: volumes within {worst:.2%} of the CAD bodies, bent ducts included")
 
 
+def spike_share(M, design):
+    """Air caught by a fixed spike below its design Mach number, by adding up mass between the cone and the lip."""
+    beta = cone.shock_angle(M, design["cone"])
+    now, (x1, y1) = cone.analyse(M, beta), design["lip"]
+    rays = now["rays"][::-1]                                    # from the cone surface outwards
+    t1, along = math.degrees(math.atan2(y1, x1)), math.hypot(*design["foot"])
+    c = math.radians(design["cone"])
+    pt = gas.normal_shock(M * math.sin(math.radians(beta)))[3]
+
+    def flux(m):
+        return pt * m / M * (gas.tt_t(M) / gas.tt_t(m)) ** 3
+
+    def at(t):
+        for (a, ma, fa), (b, mb, fb) in zip(rays, rays[1:]):
+            if a <= t <= b:
+                u = (t - a) / (b - a)
+                return ma + (mb - ma) * u, math.radians(fa + (fb - fa) * u)
+        return rays[-1][1], math.radians(rays[-1][2])
+
+    total, n, c_deg = 0, 4000, rays[0][0]
+    for i in range(n):                                          # the line square to the cone, from its foot to the lip
+        t = c_deg + (t1 - c_deg) * (i + .5) / n
+        a, b = (along * math.tan(math.radians(c_deg + (t1 - c_deg) * k / n) - c) for k in (i, i + 1))
+        r = along * math.sin(c) + (a + b) / 2 * math.cos(c)
+        m, f = at(t)
+        total += 2 * r * flux(m) * math.cos(f - c) * (b - a)
+    return total / y1 ** 2
+
+
 @pytest.mark.req("IN-21")
 def test_flight_map_matches_gas_equations(evidence, tmp_path):
     base = dict(L=2000, face=600, off=300, aspect=1.2, Mth=.6, cr=1.3, rough=0, kind="arcs", n=3, mode="ramjet", custom=None)
     asks = [({**base, **q}, [(q["M"], q["h"])] + [(M, h) for M in Ms for h in (0, 5, 11, 15, 20)]) for q, Ms in (
-        (dict(type="s", M=.8, h=11, mdot=16), (.2, .9, 1.4)), (dict(type="cone", M=2.2, h=16, mdot=30), (1.5, 3, 5)), (dict(type="ramp", M=3, h=20, mdot=30), (2, 4, 8)))]
+        (dict(type="s", M=.8, h=11, mdot=16), (.2, .9, 1.4)), (dict(type="cone", M=2.2, h=16, mdot=30), (1.4, 1.8, 2, 3, 5)), (dict(type="ramp", M=3, h=20, mdot=30), (1.5, 2.7, 2.9, 4, 8)))]
+    sized_ramps = inlet.optimum_ramps(3, 3)
+    sized, blank = inlet.analyse(3, sized_ramps, "ramjet"), 0
     out, worst, home, points = run_js(tmp_path, flights=[dict(q=q, at=at) for q, at in asks])["flights"], 0, 0, 0
     for (q, at), r in zip(asks, out):
         duct_type = q["type"] == "s"
@@ -549,9 +580,61 @@ def test_flight_map_matches_gas_equations(evidence, tmp_path):
                 want |= dict(throat=2000 * math.sqrt(q["mdot"] / per / math.pi), flow=per * math.pi * (r["size"] / 2000) ** 2)
             else:
                 Rc, W, H = r["size"]
-                want |= dict(capture=q["mdot"] / flux, flow=flux * (math.pi * Rc ** 2 if q["type"] == "cone" else W * H) / 1e6)
+                share = 1
+                if M < q["M"] and q["type"] == "ramp":
+                    try:
+                        share = inlet.off_design(M, sized, sized_ramps, "ramjet")["capture"]
+                    except gas.Detached:
+                        share = None
+                elif M < q["M"]:                                # mass through the gap at the lip, from the cone flow there
+                    try:
+                        share = spike_share(M, cone.best(q["M"]))
+                    except gas.Detached:
+                        share = None
+                want |= dict(capture=q["mdot"] / flux)
+                if share is None:
+                    assert got["flow"] is None
+                    blank += 1
+                else:
+                    want |= dict(flow=share * flux * (math.pi * Rc ** 2 if q["type"] == "cone" else W * H) / 1e6)
             worst, points = max(worst, *(abs(got[k] / want[k] - 1) for k in want)), points + 1
         home = max(home, abs(r["at"][0]["flow"] / q["mdot"] - 1))
     assert worst < 1e-3 and home < 1e-9
-    evidence(f"{points} points on three maps: largest difference {worst:.0e}")
+    assert blank > 0
+    evidence(f"{points} points on three maps: largest difference {worst:.0e}. {blank} points with a detached shock: airflow left blank")
     evidence(f"Airflow at the design point: within {home:.0e} of the airflow asked for")
+
+
+@pytest.mark.req("IN-22")
+def test_fixed_duct_sweeps(evidence, tmp_path):
+    q = dict(type="s", M=.8, h=11, mdot=16, L=2200, face=600, off=500, Mth=.6, cr=1.3, rough=0, kind="arcs")
+    at = [[dict(M=M, h=h, mdot=m, L=L), corrected] for M in (.1, .5, .8, 1.3) for h in (0, 8, 15) for m in (8, 16, 24) for L in (1600, 2200, 4000) for corrected in (False, True)]
+    r = run_js(tmp_path, sweeps=[dict(q=q, at=at)])["sweeps"][0]
+    D, worst, choked = r["D"] / 1000, 0, 0
+
+    def outside(M, h):
+        T, p = atmosphere(h * 1000)[:2]
+        return T, p, T * gas.tt_t(M), p * gas.pt_p(M) * (gas.normal_shock(M)[3] if M > 1 else 1)
+
+    for (c, corrected), got in zip(at, r["at"]):
+        T, p, Tt, pt = outside(c["M"], c["h"])
+        _, _, Tt0, pt0 = outside(q["M"], q["h"])
+        mdot = c["mdot"] * (pt / pt0 * math.sqrt(Tt0 / Tt) if corrected else 1)
+        try:
+            throat = duct.mach_for(mdot, D, pt, Tt)
+            want = duct.analyse(throat, D, c["L"] / r["D"], q["off"] / r["D"], (q["face"] / r["D"]) ** 2, pt, Tt, n=40)
+        except duct.Choked:
+            assert got is None
+            choked += 1
+            continue
+        V, lip = c["M"] * math.sqrt(1.4 * duct.R * T), math.pi * D * D / 4 * q["cr"]
+        # Momentum up to the lip, from pressure and density there instead of total quantities
+        M1 = duct.subsonic_mach(mdot * math.sqrt(duct.R * Tt) / (lip * pt))
+        p1, T1 = pt / gas.pt_p(M1), Tt / gas.tt_t(M1)
+        rho1 = p1 / (duct.R * T1)
+        drag = mdot ** 2 / (rho1 * lip) + (p1 - p) * lip - mdot * V
+        checks = dict(mdot=mdot, Mth=throat, M2=want["M2"], recovery=want["recovery"] * pt / (p * gas.pt_p(c["M"])), stream=mdot * duct.R * T / (p * V * lip), additive=drag)
+        worst = max(worst, *(abs(got[k] - v) / max(abs(v), 1 if k == "additive" else 1e-9) for k, v in checks.items()))
+        assert abs(got["p2"] / (got["rho2"] * duct.R) * gas.tt_t(got["M2"]) / Tt - 1) < 1e-9
+    assert worst < 1e-3 and choked > 0
+    evidence(f"{len(at) - choked} conditions: largest difference {worst:.0e}. {choked} choked conditions: all left blank")

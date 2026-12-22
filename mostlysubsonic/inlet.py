@@ -31,6 +31,8 @@ def march(M0, ramps, mode, g=1.4):
     else:
         b, M, p, T, pt = gas.oblique_shock(out[-1]["M"], out[-1]["angle"], g)
         add("Cowl shock", M, p, T, pt, 0.0, b)
+        if M <= 1:
+            raise gas.Detached("The flow is subsonic after the cowl shock, so it does not stay supersonic")
     return out
 
 

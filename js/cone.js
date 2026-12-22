@@ -39,6 +39,16 @@ const Cone = (() => {
     if (at === null) throw new P.Detached(`No spike works at Mach ${M0.toFixed(2)}`);
     return analyse(M0, at, g);
   }
-  return { field, shockAngle, analyse, best };
+  /* Share of the stream ahead of the lip that a fixed spike catches below its design Mach number. The shock then passes
+     ahead of the lip, so the streamline that meets the lip is traced back through the cone flow to the shock. */
+  function capture(M0, design, g = 1.4) {
+    if (M0 >= design.M) return 1;
+    const beta = shockAngle(M0, design.cone, g), rays = field(M0, beta, g); let [x, y] = design.lip, h = .01, n = 0;
+    const flow = (x, y) => { const t = deg(atan2(y, x)); if (t >= rays[0][0]) return rays[0][2]; let i = 1; while (i < rays.length - 1 && rays[i][0] > t) i++; const [a, , fa] = rays[i - 1], [b, , fb] = rays[i]; return fa + (fb - fa) * (a - t) / (a - b || 1); };
+    while (deg(atan2(y, x)) < beta && n++ < 4000) { const f = rad(flow(x, y)), k = rad(flow(x - h / 2 * cos(f), y - h / 2 * sin(f))), u = x - h * cos(k), v = y - h * sin(k); if (deg(atan2(v, u)) > beta && h > 1e-6) { h /= 2; continue; } x = u; y = v; if (h <= 1e-6) break; }
+    if (rays.some(r => r[1] <= 1)) throw new P.Detached('The flow on the cone is subsonic');
+    return (y / design.lip[1]) ** 2;
+  }
+  return { field, shockAngle, analyse, best, capture };
 })();
 if (typeof module !== 'undefined') module.exports = Cone;

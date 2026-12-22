@@ -51,7 +51,7 @@ const Physics = (() => {
     ramps.forEach((th, i) => { const s = obliqueShock(last().M, th, g); add('Ramp ' + (i + 1), s, last().angle + th, s.beta); });
     if (last().M <= 1) throw new Detached('The flow is subsonic before it reaches the cowl');
     if (mode === 'ramjet') add('Normal shock', normalShock(last().M, g), last().angle, 90);
-    else { const s = obliqueShock(last().M, last().angle, g); add('Cowl shock', s, 0, s.beta); }
+    else { const s = obliqueShock(last().M, last().angle, g); add('Cowl shock', s, 0, s.beta); if (s.M <= 1) throw new Detached('The flow is subsonic after the cowl shock, so it does not stay supersonic'); }
     return out;
   }
   function meet(P, a, Q, b) {

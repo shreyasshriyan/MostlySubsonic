@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.4.0 (December 2026)
+
+- Sweeps: take a duct of fixed shape to other speeds, altitudes, airflows and lengths.
+- Every chart saves as an image. The whole design downloads as a summary, and the export window lists the conditions to set in CFD.
+- A smooth STEP profile to revolve, and a centreline file that Fusion's spline import reads.
+- After two critical reviews: spike and ramp recovery is now called what it is, the recovery after the shocks. The bend, widening and engine-face checks are stricter and better explained. A misquoted NASA source is corrected.
+- Errors show wherever you have scrolled to. Changing inlet type and back keeps your flight point. A shared link no longer undoes later edits.
+- The airflow map counts the air that spikes and ramps spill below their design Mach number, and goes blank where a shock detaches.
+- Every requirement and its test is listed on the front page. The phone page is shorter. Error messages are plain.
+- One new requirement, 22 in total.
+
 ## 1.3.0 (December 2026)
 
 - The model no longer has a thin black line around it.

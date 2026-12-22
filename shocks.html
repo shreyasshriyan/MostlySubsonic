@@ -13,7 +13,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Gabarito:wght@500;600;700;800&display=swap">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231b74be'/%3E%3Cpath d='M5 21c9 0 10-10 22-10' fill='none' stroke='%23ff5a1f' stroke-width='8'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="style.css?v=13">
+<link rel="stylesheet" href="style.css?v=14">
 </head>
 <body>
 <main id="desk" class="flat">
@@ -52,13 +52,13 @@
     <table><tbody id="co"></tbody></table></div>
 </div></section>
 
-<section class="band navy"><h2>How it was verified</h2><p>Each requirement has a test, and this record is written by the test run itself.</p><ul id="req"></ul></section>
+<section class="band navy"><h2 id="verified">How it was verified</h2><p>Each requirement has a test, and this record is written by the test run itself.</p><ul id="req"></ul></section>
 
 <section class="band"><div class="folds"><details open><summary>What it leaves out</summary><ul class="lim"><li>Boundary layers. Real recovery is lower, and bleed or separation is not predicted.</li><li>Losses in the duct behind the last shock drawn.</li><li>Real-gas effects. Air is treated as a perfect gas with γ = 1.4, which drifts above about 800 K.</li><li>Sidewalls, corners and anything three-dimensional.</li></ul></details><details><summary>Sources</summary><ul class="lim src"><li>NACA Report 1135, Equations, tables and charts for compressible flow, 1953. Shock tables used in the tests.</li><li>Oswatitsch, Pressure recovery for missiles with reaction propulsion at high supersonic speeds, 1944 (NACA TM 1140, 1947). The best ramps give shocks of equal strength.</li><li>Kantrowitz and Donaldson, Preliminary investigation of supersonic diffusers, NACA ACR L5D20, 1945. The starting limit.</li><li>MIL-E-5008B. The reference recovery.</li><li>US Standard Atmosphere, 1976. Outside air.</li></ul></details></div></section>
 <footer class="band"><p>Mostly Subsonic is by Shreyas Shriyan. <a href="https://github.com/shreyasshriyan/MostlySubsonic" target="_blank" rel="noopener">Code and tests on GitHub</a>. To compare CFD or test results, use <a href="https://shreyasshriyan.github.io/ParaInlet/" target="_blank" rel="noopener">ParaInlet</a>, a separate group project.</p></footer>
-<script src="js/physics.js?v=13"></script>
-<script src="js/record.js?v=13"></script>
-<script src="js/sky.js?v=13"></script>
-<script src="js/shocks.js?v=13"></script>
+<script src="js/physics.js?v=14"></script>
+<script src="js/record.js?v=14"></script>
+<script src="js/sky.js?v=14"></script>
+<script src="js/shocks.js?v=14"></script>
 </body>
 </html>

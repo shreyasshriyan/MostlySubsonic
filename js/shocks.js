@@ -85,10 +85,10 @@
   function render(keepSliders) {
     solve();
     $('mf').value = S.f; $('mf').disabled = $('mfn').disabled = !D; $('mfn').min = lo.toFixed(2); $('mfn').max = S.M; show('mfn', now ? +now.M.toFixed(2) : '');
-    $('warn').textContent = D ? '' : (err.includes('at most') ? 'So long, attached shock. ' : '') + err + '.';
+    $('warn').textContent = D ? '' : err + '.';
     for (const b of $('mode').children) b.setAttribute('aria-pressed', b.dataset.mode === S.mode);
     for (const k of ['M', 'h', 'H']) { $(k).value = S[k]; show(k + 'n', S[k]); }
-    const at = P.atmosphere(S.h * 1000), V = S.M * at.a, q = .5 * at.rho * V * V;
+    const at = P.atmosphere(S.h * 1000), V = (now ? now.M : S.M) * at.a, q = .5 * at.rho * V * V;
     $('air').textContent = `Outside: ${(at.p / 1000).toFixed(2)} kPa, ${at.T.toFixed(0)} K. Speed ${Math.round(V)} m/s, dynamic pressure ${(q / 1000).toFixed(0)} kPa.`;
     $('best').textContent = S.mode === 'ramjet' ? 'Best angles' : 'Even shocks'; $('best').disabled = false;
     $('add').disabled = S.ramps.length > 4; $('del').disabled = S.ramps.length < 2; $('undo').disabled = !hist.length; $('keep').disabled = !D || kept.length > 9;
@@ -163,7 +163,7 @@
   $('cmp').addEventListener('click', e => { const i = e.target.dataset.x; const k = kept[e.target.dataset.o]; if (i != null) { kept.splice(+i, 1); render(true); } else if (k) set(() => S = { mode: k.mode, M: k.M, h: k.h, H: k.H ?? S.H, f: 1, ramps: [...k.ramps] }); });
   $('copy').addEventListener('click', async () => { const csv = 'name,mode,mach,altitude_km,ramps_deg,recovery,ke_efficiency,compression_efficiency,pressure_ratio\n' + kept.map(k => [k.name.replace(',', ''), k.mode, k.M, k.h, k.ramps.join(' '), k.recovery.toFixed(5), k.ke.toFixed(5), k.comp.toFixed(5), k.p.toFixed(3)].join()).join('\n'); try { await navigator.clipboard.writeText(csv); $('copy').textContent = 'Copied'; } catch { $('copy').textContent = 'Copy was blocked'; } setTimeout(() => $('copy').textContent = 'Copy as CSV', 1600); });
   $('to3d').addEventListener('click', () => { // the sizing page works from airflow, so hand it the air this inlet captures
-    const at = P.atmosphere(S.h * 1000), aspect = 1.2; try { localStorage['mostlysubsonic-size'] = JSON.stringify({ type: 'ramp', M: S.M, h: S.h, mdot: +(at.rho * S.M * at.a * S.H * S.H * aspect).toFixed(3), aspect, need: Math.round(P.mil(S.M) * 100), n: S.ramps.length, mode: S.mode, custom: S.ramps }); location.href = 'index.html'; } catch { $('to3d').textContent = 'This browser is blocking storage'; }
+    const at = P.atmosphere(S.h * 1000), aspect = 1.2; try { localStorage['mostlysubsonic-size'] = JSON.stringify({ type: 'ramp', M: S.M, h: S.h, mdot: +(at.rho * S.M * at.a * S.H * S.H * aspect).toPrecision(4), aspect, need: Math.floor(P.mil(S.M) * 100), n: S.ramps.length, mode: S.mode, custom: S.mode === 'ramjet' && P.optimumRamps(S.M, S.ramps.length).every((v, i) => Math.abs(v - S.ramps[i]) < .06) ? null : S.ramps }); location.href = 'index.html'; } catch { $('to3d').textContent = 'This browser is blocking storage'; }
   });
   for (const k of ['c-m', 'c-p', 'c-t']) $(k).addEventListener('input', check);
 
