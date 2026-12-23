@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.4.1 (December 2026)
+
+- Ducts look like aircraft parts: metal skin with stiffeners, a bolted flange and the front of the engine behind it. These are only in the picture. Sizes, volumes and CAD files have not changed.
+- The model opens cut in half, so the air and its Mach number show first.
+
 ## 1.4.0 (December 2026)
 
 - Sweeps: take a duct of fixed shape to other speeds, altitudes, airflows and lengths.

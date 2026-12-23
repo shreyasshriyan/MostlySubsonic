@@ -19,7 +19,7 @@
     ['Straight, Mach 1.4', { ...base, type: 'straight', M: 1.4, h: 12, mdot: 40, need: 93, face: 850, L: 2000, off: 0 }],
     ['Spike, Mach 2.2', { ...base, type: 'cone', M: 2.2, h: 16, mdot: 30, need: 85 }],
     ['Ramp, Mach 3', { ...base, type: 'ramp', M: 3, h: 20, mdot: 30, need: 81 }]];
-  let badLink = false, S = { ...base }, hist = [], R = null, err = '', view = 'whole';
+  let badLink = false, S = { ...base }, hist = [], R = null, err = '', view = 'cut';
   const okState = o => o && TYPES[o.type] && Object.keys(FIELD).every(k => Number.isFinite(o[k])) && ['arcs', 'cosine'].includes(o.kind) && o.n >= 1 && o.n <= 5 && ['ramjet', 'scramjet'].includes(o.mode) && (o.custom === null || Array.isArray(o.custom) && o.custom.length === o.n && o.custom.every(x => x > 0 && x < 40));
   const read = s => { const o = JSON.parse(s), q = Object.fromEntries(Object.keys(base).map(k => [k, o[k] ?? base[k]])); if (!okState(q)) throw 0; for (const k in FIELD) q[k] = Math.min(FIELD[k][3], Math.max(FIELD[k][2], q[k])); q.M = Math.min(LIMIT[q.type][1], Math.max(LIMIT[q.type][0], q.M)); return q; };
   try { S = read(localStorage[KEY]); } catch { /* first visit */ }
@@ -50,6 +50,31 @@
   const poly = q => tri(Solid.ears(q).map(t => t.map(i => [...q[i], 0])), -2, [0, 0, 1]), ccw = q => q.reduce((s, p, i) => { const n = q[(i + 1) % q.length]; return s + p[0] * n[1] - n[0] * p[1]; }, 0) < 0 ? [...q].reverse() : q;
   /* Fills between two outlines at the cut, whatever their point counts */
   const section = (a, b, s) => poly(ccw([...a.map(g => side(g, s).slice(0, 2)), ...[...b].reverse().map(g => side(g, s).slice(0, 2))].filter((p, i, q) => { const o = q.at(i - 1); return Math.hypot(p[0] - o[0], p[1] - o[1]) > 1e-6; })));
+  /* What sits around a duct in an aircraft: stiffeners, the flange that bolts it to the engine, the engine's fan and its case.
+     Only for the picture. None of it goes into the sizes, the volumes or the CAD files. */
+  function fittings(outer, inner, D, wall, edge) {
+    const len = [0]; outer.forEach((g, i) => { if (i) len.push(len[i - 1] + Math.hypot(g.x - outer[i - 1].x, g.y - outer[i - 1].y)); });
+    const total = len.at(-1), on = l => { let i = 1; while (i < len.length - 1 && len[i] < l) i++; const a = outer[i - 1], b = outer[i], u = Math.min(1, Math.max(0, (l - len[i - 1]) / (len[i] - len[i - 1] || 1))), m = k => a[k] + (b[k] - a[k]) * u; return { x: m('x'), y: m('y'), a: m('a'), r: m('r') }; };
+    const metal = [], cuts = [], hoop = (l, wide, high) => { const a = on(l - wide / 2), b = on(l + wide / 2), up = g => ({ ...g, r: g.r + high }), in_ = g => ({ ...g, r: g.r - wall * .5 }), run = [[in_(a), up(a)], [up(a), up(b)], [up(b), in_(b)]]; metal.push(...run.flatMap(q => skin(q, () => -.6))); for (const s of [1, 0]) cuts.push(...poly(ccw([in_(a), up(a), up(b), in_(b)].map(g => side(g, s).slice(0, 2))))); };
+    // one frame behind the lip, then straight stiffeners along the skin up to the flange
+    const first = Math.min(total * .45, len[edge] + D * .12), last = total - D * .05, half = D * .011, tall = D * .02, m = 40; if (last - first > D * .3) { hoop(first, D * .05, D * .03);
+      for (let i = 0; i < 12; i++) { const f = Math.PI * (i + .5) / 6, row = Array.from({ length: m + 1 }, (_, j) => { const g = on(first + (last - first) * j / m), q = (r, t) => { const y = r * Math.cos(f) - t * Math.sin(f), z = r * Math.sin(f) + t * Math.cos(f); return [g.x - y * Math.sin(g.a), g.y + y * Math.cos(g.a), z]; }; return [q(g.r - wall * .3, half), q(g.r + tall, half), q(g.r + tall, -half), q(g.r - wall * .3, -half)]; }); for (let j = 1; j <= m; j++) for (let k = 0; k < 3; k++) metal.push(...tri([[row[j - 1][k], row[j][k], row[j][k + 1]], [row[j - 1][k], row[j][k + 1], row[j - 1][k + 1]]], -.6)); } }
+    const thick = D * .05; hoop(total - thick / 2, thick, D * .075);
+    // bolts around the flange, on the side you can see from the front
+    const e = on(total - thick), turn = (g, f, r, back) => { const y = r * Math.cos(f), x = -back; return [g.x + x * Math.cos(g.a) - y * Math.sin(g.a), g.y + x * Math.sin(g.a) + y * Math.cos(g.a), r * Math.sin(f)]; };
+    for (let i = 0; i < 20; i++) { const f = 2 * Math.PI * (i + .5) / 20, R = e.r + D * .042, w = D * .014, c = (j, b) => { const h = Math.PI / 3 * j, dr = w * Math.cos(h), dt = w * Math.sin(h); return turn(e, f + dt / R, R + dr, b); }, h = D * .022;
+      for (let j = 0; j < 6; j++) metal.push(...tri([[c(j, 0), c(j + 1, 0), c(j + 1, h)], [c(j, 0), c(j + 1, h), c(j, h)], [turn(e, f, R, h), c(j, h), c(j + 1, h)]], -.4)); }
+    // the fan: twisted blades around a cone, just behind the end of the duct
+    const g = inner.at(-1), fan = [], hub = g.r * .3, at = (f, r, back) => turn(g, f, r, back), deep = D * .16;
+    for (let i = 0; i < 22; i++) { const f = 2 * Math.PI * i / 22, m = 5, row = Array.from({ length: m + 1 }, (_, j) => { const u = j / m, r = hub + (g.r * .985 - hub) * u, lean = .55 + .55 * u, w = deep * .8 * Math.cos(lean), t = deep * 1.5 * Math.sin(lean) / r * (.55 + .45 * u); return [at(f + .22 * u, r, -deep * .1), at(f + .22 * u + t, r, -deep * .1 - w)]; }); for (let j = 1; j <= m; j++) fan.push(...tri([[row[j - 1][0], row[j][0], row[j][1]], [row[j - 1][0], row[j][1], row[j - 1][1]]], i % 2 ? -.6 : -.4)); }
+    const nose = Array.from({ length: 9 }, (_, i) => { const u = i / 8, p = at(0, 0, D * .1 * (1 - u * u) - deep * .1); return { x: p[0], y: p[1], a: g.a, r: Math.max(.01, hub * 1.04 * u) }; }); fan.push(...skin(nose, () => -.8));
+    const back = at(0, 0, -deep); fan.push(...tri(Array.from({ length: Solid.SEG }, (_, j) => { const p = j2 => at(2 * Math.PI * j2 / Solid.SEG, g.r, -deep); return [back, p(j), p(j + 1)]; }), -.2));
+    // the front of the engine: a fan case that narrows to the core
+    const G = outer.at(-1).r, ring = (b, r) => { const p = at(0, 0, -b); return { x: p[0], y: p[1], a: g.a, r }; }, wide = G + D * .055, box = [ring(0, wide), ring(D * .34, wide), ring(D * .46, wide * .9), ring(D * .62, wide * .74), ring(D * .72, wide * .7)], hollow = [ring(0, G), ring(D * .7, G * .68)];
+    const flatSkin = (q, v) => { for (let i = 1; i < q.length; i++) metal.push(...skin([q[i - 1], q[i]], () => v)); }; flatSkin(box, -.2); flatSkin([ring(D * .16, wide), ring(D * .16, wide + D * .03), ring(D * .2, wide + D * .03), ring(D * .2, wide)], -.6); flatSkin([box.at(-1), { ...box.at(-1), r: .01 }], -.2);
+    for (const s of [1, 0]) cuts.push(...section(box, [ring(0, G), ring(D * .34, G), ring(D * .46, G * .9), ring(D * .62, G * .74), ring(D * .72, G * .7)], s));
+    return { metal, cuts, fan, deep: D * .72 };
+  }
   const rnd = seed => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   const lane = (p, speed) => { const t = [0]; for (let i = 1; i < p.length; i++) t.push(t[i - 1] + Math.hypot(...p[i].map((x, k) => x - p[i - 1][k])) / ((speed[i] + speed[i - 1]) / 2)); return { p, t }; };
 
@@ -59,12 +84,13 @@
       const { inner, outer } = k.rings, line = r.d.lines.estimate, lipN = inner.length - inner.filter(g => g.s !== undefined).length, ml = Duct.subsonicMach(Duct.flow(q.Mth) / q.cr);
       const near = s => line.reduce((a, b) => Math.abs(b.s - s) < Math.abs(a.s - s) ? b : a).M, Ms = inner.map((g, i) => i < lipN ? Duct.subsonicMach(Math.min(Duct.flow(1), Duct.flow(q.Mth) * (r.D / 2 / g.r) ** 2)) : near(g.s));
       range = [Math.min(...Ms), Math.max(...Ms)]; const c = i => (Ms[i] - range[0]) / (range[1] - range[0] || 1), end = [outer.at(-1), inner.at(-1)];
-      put([...skin(inner, c), ...skin(outer, () => -1), ...skin(end, () => -1)], all); put([...section(outer, inner, 1), ...section(outer, inner, 0)], ['cut']);
+      const extra = fittings(outer, inner, r.D, q.wall, k.rings.edge), lipEnd = k.rings.edge;
+      put([...skin(inner, c), ...skin(outer.slice(0, lipEnd + 1), () => -.8), ...skin(outer.slice(lipEnd), () => -1), ...skin(end, () => -1), ...extra.metal, ...extra.fan], all); put([...section(outer, inner, 1), ...section(outer, inner, 0), ...extra.cuts], ['cut']);
       put([...skin(inner, c), ...tri(Array.from({ length: Solid.SEG }, (_, j) => [[inner.at(-1).x, inner.at(-1).y, 0], Solid.at(inner.at(-1), j), Solid.at(inner.at(-1), (j + 1) % Solid.SEG)]), c(inner.length - 1))], ['air']);
       const rc = r.lip / 2, far = rc * Math.sqrt(Math.min(r.stream, 5)), M0 = q.M > 1 ? P.normalShock(q.M).M : Math.max(q.M, .12), front = Array.from({ length: 9 }, (_, i) => { const u = i / 9; return { x: inner[0].x - r.lip * 1.3 * (1 - u), y: 0, a: 0, r: far + (rc - far) * u * u * (3 - 2 * u), M: M0 + (ml - M0) * u * u }; });
       const path = [...front, ...inner.map((g, i) => ({ ...g, M: Ms[i] }))], pace = q.L / 2.6 / q.Mth;
       for (let i = 0; i < 90; i++) { const f = Math.PI * (1 + next()), e = Math.sqrt(next()) * .93; lanes.push(lane(path.map(g => { const y = g.r * e * Math.sin(f) * -1 * (i % 2 ? 1 : -1), z = -g.r * e * Math.abs(Math.cos(f)); return [g.x - y * Math.sin(g.a), g.y + y * Math.cos(g.a), z]; }), path.map(g => g.M * pace))); }
-      const top = Math.max(...outer.map(g => g.r)); lo = [front[0].x, Math.min(-top, r.off - top), -top]; hi = [q.L + top * .2, Math.max(top, r.off + top), top];
+      const top = Math.max(...outer.map(g => g.r)); lo = [front[0].x, Math.min(-top, r.off - top), -top]; hi = [q.L + top * .2 + extra.deep, Math.max(top, r.off + top), top];
     } else if (q.type === 'cone') {
       const { body, roof, skin: hull, cone } = k.k, Mi = r.c.surfaceMach, M2 = r.c.M2; range = [M2, q.M]; const c = M => (M - range[0]) / (range[1] - range[0]);
       put([...skin([...cone, body[0]], () => c(Mi)), ...skin(body, () => c(M2)), ...skin(hull, () => -1), ...skin([...roof].reverse(), () => c(M2)), ...skin([hull.at(-1), roof.at(-1)], () => -1), ...skin([body.at(-1), { ...body.at(-1), r: .01 }], () => -1)], all);
