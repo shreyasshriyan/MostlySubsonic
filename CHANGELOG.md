@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.4.2 (December 2026)
+
+- S-ducts and straight ducts are carbon fibre with a bare metal lip. Spike and ramp inlets are brushed titanium, since they fly fast enough to get hot. Only the picture changed.
+- The model opens whole again. "Cut open" shows the air inside.
+
 ## 1.4.1 (December 2026)
 
 - Ducts look like aircraft parts: metal skin with stiffeners, a bolted flange and the front of the engine behind it. These are only in the picture. Sizes, volumes and CAD files have not changed.

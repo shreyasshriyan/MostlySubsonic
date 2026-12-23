@@ -19,7 +19,7 @@
     ['Straight, Mach 1.4', { ...base, type: 'straight', M: 1.4, h: 12, mdot: 40, need: 93, face: 850, L: 2000, off: 0 }],
     ['Spike, Mach 2.2', { ...base, type: 'cone', M: 2.2, h: 16, mdot: 30, need: 85 }],
     ['Ramp, Mach 3', { ...base, type: 'ramp', M: 3, h: 20, mdot: 30, need: 81 }]];
-  let badLink = false, S = { ...base }, hist = [], R = null, err = '', view = 'cut';
+  let badLink = false, S = { ...base }, hist = [], R = null, err = '', view = 'whole';
   const okState = o => o && TYPES[o.type] && Object.keys(FIELD).every(k => Number.isFinite(o[k])) && ['arcs', 'cosine'].includes(o.kind) && o.n >= 1 && o.n <= 5 && ['ramjet', 'scramjet'].includes(o.mode) && (o.custom === null || Array.isArray(o.custom) && o.custom.length === o.n && o.custom.every(x => x > 0 && x < 40));
   const read = s => { const o = JSON.parse(s), q = Object.fromEntries(Object.keys(base).map(k => [k, o[k] ?? base[k]])); if (!okState(q)) throw 0; for (const k in FIELD) q[k] = Math.min(FIELD[k][3], Math.max(FIELD[k][2], q[k])); q.M = Math.min(LIMIT[q.type][1], Math.max(LIMIT[q.type][0], q.M)); return q; };
   try { S = read(localStorage[KEY]); } catch { /* first visit */ }
@@ -43,8 +43,9 @@
   function skin(rings, val) {
     const N = Solid.SEG, pts = rings.map(g => Array.from({ length: N }, (_, k) => Solid.at(g, k))), out = [];
     const nor = (i, k) => { const a = pts[Math.min(i + 1, pts.length - 1)][k], b = pts[Math.max(i - 1, 0)][k], c = pts[i][(k + 1) % N], d = pts[i][(k + N - 1) % N], u = a.map((x, j) => x - b[j]), w = c.map((x, j) => x - d[j]), n = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]], l = Math.hypot(...n) || 1; return n.map(x => x / l); };
-    const V = pts.map((r, i) => r.map((p, k) => [...p, ...nor(i, k), val(i)]));
-    for (let i = 1; i < V.length; i++) for (let k = 0; k < N; k++) { const n = (k + 1) % N; out.push(V[i - 1][k], V[i - 1][n], V[i][n], V[i - 1][k], V[i][n], V[i][k]); } return out;
+    const far = [0]; rings.forEach((g, i) => { if (i) far.push(far[i - 1] + Math.hypot(g.x - rings[i - 1].x, g.y - rings[i - 1].y)); }); const wide = Math.max(...rings.map(g => g.r));
+    const V = pts.map((r, i) => [...r, r[0]].map((p, k) => [...p, ...nor(i, k % N), val(i), far[i], 2 * Math.PI * wide * k / N]));
+    for (let i = 1; i < V.length; i++) for (let k = 0; k < N; k++) { const n = k + 1; out.push(V[i - 1][k], V[i - 1][n], V[i][n], V[i - 1][k], V[i][n], V[i][k]); } return out;
   }
   const side = (g, s) => Solid.at(g, s ? 0 : Solid.SEG / 2), strip = (a, b, s) => { const t = []; for (let i = 1; i < a.length; i++) { const [p, q, r, u] = [side(a[i - 1], s), side(a[i], s), side(b[i], s), side(b[i - 1], s)]; t.push([p, q, r], [p, r, u]); } return tri(t, -2, [0, 0, 1]); };
   const poly = q => tri(Solid.ears(q).map(t => t.map(i => [...q[i], 0])), -2, [0, 0, 1]), ccw = q => q.reduce((s, p, i) => { const n = q[(i + 1) % q.length]; return s + p[0] * n[1] - n[0] * p[1]; }, 0) < 0 ? [...q].reverse() : q;
@@ -75,17 +76,19 @@
     for (const s of [1, 0]) cuts.push(...section(box, [ring(0, G), ring(D * .34, G), ring(D * .46, G * .9), ring(D * .62, G * .74), ring(D * .72, G * .7)], s));
     return { metal, cuts, fan, deep: D * .72 };
   }
+  /* Position along and around the surface in tows, for the carbon and the brushed metal. Flat parts use their own plane. */
+  const weave = (list, tow) => list.map(p => { const [x, y, z, a, b, c] = p, big = Math.max(Math.abs(a), Math.abs(b), Math.abs(c)), t = p.length > 7 ? [p[7], p[8]] : big === Math.abs(c) ? [x, y] : big === Math.abs(b) ? [x, z] : [y, z]; return [...p.slice(0, 7), t[0] / tow, t[1] / tow]; });
   const rnd = seed => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   const lane = (p, speed) => { const t = [0]; for (let i = 1; i < p.length; i++) t.push(t[i - 1] + Math.hypot(...p[i].map((x, k) => x - p[i - 1][k])) / ((speed[i] + speed[i - 1]) / 2)); return { p, t }; };
 
   function model(q, r, k) {
-    const out = [], lanes = [], next = rnd(7), all = ['cut', 'whole'], put = (data, show, glass) => out.push({ data: F32(data), show, glass }); let lo, hi, range;
+    const out = [], lanes = [], next = rnd(7), all = ['cut', 'whole'], tow = (sub(q.type) ? r.D : q.type === 'cone' ? r.Rc * 2 : r.H) / 21, put = (data, show, glass) => out.push({ data: F32(weave(data, tow)), show, glass }); let lo, hi, range;
     if (sub(q.type)) {
       const { inner, outer } = k.rings, line = r.d.lines.estimate, lipN = inner.length - inner.filter(g => g.s !== undefined).length, ml = Duct.subsonicMach(Duct.flow(q.Mth) / q.cr);
       const near = s => line.reduce((a, b) => Math.abs(b.s - s) < Math.abs(a.s - s) ? b : a).M, Ms = inner.map((g, i) => i < lipN ? Duct.subsonicMach(Math.min(Duct.flow(1), Duct.flow(q.Mth) * (r.D / 2 / g.r) ** 2)) : near(g.s));
       range = [Math.min(...Ms), Math.max(...Ms)]; const c = i => (Ms[i] - range[0]) / (range[1] - range[0] || 1), end = [outer.at(-1), inner.at(-1)];
       const extra = fittings(outer, inner, r.D, q.wall, k.rings.edge), lipEnd = k.rings.edge;
-      put([...skin(inner, c), ...skin(outer.slice(0, lipEnd + 1), () => -.8), ...skin(outer.slice(lipEnd), () => -1), ...skin(end, () => -1), ...extra.metal, ...extra.fan], all); put([...section(outer, inner, 1), ...section(outer, inner, 0), ...extra.cuts], ['cut']);
+      put([...skin(inner, c), ...skin(outer.slice(0, lipEnd + 1), () => -.8), ...skin(outer.slice(lipEnd), () => -1.2), ...skin(end, () => -.6), ...extra.metal, ...extra.fan], all); put([...section(outer, inner, 1), ...section(outer, inner, 0), ...extra.cuts], ['cut']);
       put([...skin(inner, c), ...tri(Array.from({ length: Solid.SEG }, (_, j) => [[inner.at(-1).x, inner.at(-1).y, 0], Solid.at(inner.at(-1), j), Solid.at(inner.at(-1), (j + 1) % Solid.SEG)]), c(inner.length - 1))], ['air']);
       const rc = r.lip / 2, far = rc * Math.sqrt(Math.min(r.stream, 5)), M0 = q.M > 1 ? P.normalShock(q.M).M : Math.max(q.M, .12), front = Array.from({ length: 9 }, (_, i) => { const u = i / 9; return { x: inner[0].x - r.lip * 1.3 * (1 - u), y: 0, a: 0, r: far + (rc - far) * u * u * (3 - 2 * u), M: M0 + (ml - M0) * u * u }; });
       const path = [...front, ...inner.map((g, i) => ({ ...g, M: Ms[i] }))], pace = q.L / 2.6 / q.Mth;
@@ -117,7 +120,7 @@
       for (let i = 0; i < 110; i++) { let p = [-r.H * .6, r.H * (.03 + .94 * next())], a = 0; const pts = [p], v = [q.M], w = -z * next() * .96; for (let j = 0; j < n; j++) { p = cut(p, a, C[j], Lp); a = rad(st[j + 1].angle); pts.push(p); v.push(st[j].M); } p = cut(p, a, F, Lp); pts.push(p); v.push(st[n].M); p = cut(p, exit, eF, eR); pts.push(p); v.push(range[0]); lanes.push(lane(pts.map(b => [...b, w]), v.map(x => x * pace))); }
       const yy = plate.map(p => p[1]); lo = [-r.H * .6, 0, -z - q.wall]; hi = [eR[0], Math.max(...yy), z + q.wall];
     }
-    return { parts: out, lanes, box: [lo, hi], range };
+    return { parts: out, lanes, box: [lo, hi], range, tow };
   }
 
   // ---------- words ----------

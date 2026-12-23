@@ -6,13 +6,13 @@ However fast an aircraft flies, its engine wants its air mostly subsonic. Gettin
 
 **[Open the tool](https://shreyasshriyan.github.io/MostlySubsonic/)**. Nothing to install.
 
-[![An S-duct inlet cut open against a blue sky, with dots showing the air moving through it to the engine's fan](docs/images/turning.gif)](https://shreyasshriyan.github.io/MostlySubsonic/)
+[![A carbon-fibre S-duct inlet turning against a blue sky, with dots showing the air going in](docs/images/turning.gif)](https://shreyasshriyan.github.io/MostlySubsonic/)
 
 ## Four kinds of inlet
 
 | | |
 |---|---|
-| ![S-duct cut open](docs/images/s-duct.jpg) **S-duct**, Mach 0 to 1.6. For engines buried in the aircraft. | ![Straight duct cut open](docs/images/straight.jpg) **Straight**, Mach 0 to 1.6. The simplest, with the least loss. |
+| ![Carbon-fibre S-duct](docs/images/s-duct.jpg) **S-duct**, Mach 0 to 1.6. For engines buried in the aircraft. | ![Carbon-fibre straight duct](docs/images/straight.jpg) **Straight**, Mach 0 to 1.6. The simplest, with the least loss. |
 | ![Spike inlet cut open](docs/images/spike.jpg) **Spike**, Mach 1.4 to 5. A cone makes the first shock. | ![Ramp inlet cut open](docs/images/ramp.jpg) **Ramp**, Mach 1.5 to 8. One to five ramps, for ramjets or scramjets. |
 
 Blue shows the Mach number, from pale (slow) to dark (fast). Orange hatching marks a cut face. The stiffeners, flange and engine around a duct are only in the picture, not in the CAD files. The clear sheets on the last two are shock waves. 
